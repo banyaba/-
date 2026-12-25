@@ -619,6 +619,18 @@ export default function App() {
             </div>
           </div>
 
+          <div className="pb-1">
+            <button
+              type="button"
+              disabled={pinVerifying}
+              onClick={handlePasswordlessUserEnter}
+              className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:from-emerald-700 hover:to-green-700 disabled:opacity-55 transition-all"
+            >
+              <UserCheck className="h-5 w-5 text-white shrink-0" strokeWidth={2.2} />
+              <span>ผู้ใช้ทั่วไป</span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
             <button
               type="button"
@@ -690,20 +702,8 @@ export default function App() {
                 style={{ backgroundColor: 'var(--theme-primary)' }}
               >
                 <KeyRound className="h-4 w-4" />
-                <span>{pinVerifying ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบด้วยเลข 6 หลัก'}</span>
+                <span>{pinVerifying ? 'กำลังตรวจสอบ...' : 'สำหรับ Admin'}</span>
               </button>
-
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  disabled={pinVerifying}
-                  onClick={handlePasswordlessUserEnter}
-                  className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:from-emerald-700 hover:to-green-700 disabled:opacity-55 transition-all"
-                >
-                  <UserCheck className="h-5 w-5 text-white shrink-0" strokeWidth={2.2} />
-                  <span>(User)ผู้ใช้ทั่วไป</span>
-                </button>
-              </div>
             </form>
           ) : (
             <div className="space-y-4">
