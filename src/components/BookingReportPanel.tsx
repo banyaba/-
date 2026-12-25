@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import {
   getActiveComputerRooms,
+  getRoomManager,
+  getRoomManagersLabel,
   THAI_MONTHS,
   type AppSettings,
   type BookingMode,
@@ -615,7 +617,7 @@ export function BookingReportPanel({
           <h2 className="text-lg font-bold text-slate-900">{settings.schoolName}</h2>
           <p className="mt-1 text-base font-semibold text-rose-900">{reportTitle}</p>
           <p className="mt-1 text-xs text-slate-600">
-            ปีการศึกษา {settings.academicYear} · ผู้รับผิดชอบห้องคอมพิวเตอร์: {settings.labManager}
+            ปีการศึกษา {settings.academicYear} · ผู้รับผิดชอบห้องคอมพิวเตอร์: {getRoomManagersLabel(settings, criteria.roomFilter)}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">{filterDescription}</p>
         </header>
@@ -800,7 +802,7 @@ export function BookingReportPanel({
           </div>
           <div>
             <p className="mb-8">ลงชื่อ ............................................</p>
-            <p>({settings.labManager})</p>
+            <p>({getRoomManager(settings, criteria.roomFilter)})</p>
             <p className="mt-1 font-semibold">ผู้ดูแลห้องคอมพิวเตอร์</p>
           </div>
           <div>

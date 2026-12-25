@@ -254,6 +254,10 @@
           "type": "array",
           "description": "Configurable list of computer lab rooms (1-20 names)."
         },
+        "roomManagers": {
+          "type": "object",
+          "description": "Optional map of computer room name to assigned lab manager name (max 20 entries)."
+        },
         "ownerId": {
           "type": "string",
           "minLength": 1,

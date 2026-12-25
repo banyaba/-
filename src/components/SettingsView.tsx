@@ -173,6 +173,10 @@ export function SettingsView({
   const [savingManagerEdit, setSavingManagerEdit] = useState(false);
   const [confirmDeleteManagerIdx, setConfirmDeleteManagerIdx] = useState<number | null>(null);
   const [deletingManagerIdx, setDeletingManagerIdx] = useState<number | null>(null);
+  const [roomManagers, setRoomManagers] = useState<Record<string, string>>(
+    () => ({ ...(settings.roomManagers || {}) })
+  );
+  const [savingRoomManagerKey, setSavingRoomManagerKey] = useState<string | null>(null);
   const [settingPrimaryIdx, setSettingPrimaryIdx] = useState<number | null>(null);
   const [colors, setColors] = useState<ThemeColors>(settings.colors);
   const [saving, setSaving] = useState(false);
@@ -297,6 +301,7 @@ export function SettingsView({
       clean.unshift(settings.labManager);
     }
     setLabManagers(clean);
+    setRoomManagers({ ...(settings.roomManagers || {}) });
     setColors(settings.colors);
   }, [settings]);
 
@@ -651,20 +656,59 @@ export function SettingsView({
   const persistManagers = async (
     nextPrimary: string,
     nextList: string[],
-    successMsg: string
+    successMsg: string,
+    nextRoomManagers?: Record<string, string>
   ) => {
-    const res = await api.updateLabManagers(nextPrimary, nextList);
+    const res = await api.updateLabManagers(nextPrimary, nextList, nextRoomManagers);
     setLabManager(res.labManager);
     setLabManagers(res.labManagers);
+    setRoomManagers(res.roomManagers);
     onSettingsUpdated({
       ...settings,
       schoolName: schoolName.trim() || settings.schoolName,
       academicYear: academicYear.trim() || settings.academicYear,
       labManager: res.labManager,
       labManagers: res.labManagers,
+      roomManagers: res.roomManagers,
       colors,
     });
     onNotify('success', successMsg);
+  };
+
+  const handleRoomManagerChange = async (roomName: string, managerName: string) => {
+    const previous = { ...roomManagers };
+    const nextMap: Record<string, string> = { ...roomManagers };
+    if (managerName) {
+      nextMap[roomName] = managerName;
+    } else {
+      delete nextMap[roomName];
+    }
+
+    setRoomManagers(nextMap);
+    setSavingRoomManagerKey(roomName);
+    try {
+      const res = await api.updateRoomManagers(nextMap);
+      setRoomManagers(res.roomManagers);
+      onSettingsUpdated({
+        ...settings,
+        schoolName: schoolName.trim() || settings.schoolName,
+        academicYear: academicYear.trim() || settings.academicYear,
+        labManager,
+        labManagers,
+        roomManagers: res.roomManagers,
+        colors,
+      });
+      if (managerName) {
+        onNotify('success', `กำหนด "${managerName}" เป็นผู้รับผิดชอบห้อง "${roomName}" เรียบร้อยแล้ว`);
+      } else {
+        onNotify('success', `ตั้งค่าห้อง "${roomName}" ให้ใช้ผู้รับผิดชอบหลักเรียบร้อยแล้ว`);
+      }
+    } catch (err) {
+      setRoomManagers(previous);
+      onNotify('error', err instanceof Error ? err.message : 'ไม่สามารถบันทึกผู้รับผิดชอบประจำห้องได้');
+    } finally {
+      setSavingRoomManagerKey(null);
+    }
   };
 
   const handleAddManager = async () => {
@@ -719,10 +763,15 @@ export function SettingsView({
       const nextList = [...labManagers];
       nextList[idx] = trimmed;
       const nextPrimary = labManager === oldName ? trimmed : labManager;
+      const nextRoomManagers: Record<string, string> = {};
+      for (const [room, assigned] of Object.entries(roomManagers)) {
+        nextRoomManagers[room] = assigned === oldName ? trimmed : assigned;
+      }
       await persistManagers(
         nextPrimary,
         nextList,
-        `แก้ไขชื่อผู้รับผิดชอบเป็น "${trimmed}" เรียบร้อยแล้ว`
+        `แก้ไขชื่อผู้รับผิดชอบเป็น "${trimmed}" เรียบร้อยแล้ว`,
+        nextRoomManagers
       );
       setEditingManagerIdx(null);
     } catch (err) {
@@ -760,10 +809,17 @@ export function SettingsView({
     try {
       const nextList = labManagers.filter((_, i) => i !== idx);
       const nextPrimary = labManager === targetName ? nextList[0] : labManager;
+      const nextRoomManagers: Record<string, string> = {};
+      for (const [room, assigned] of Object.entries(roomManagers)) {
+        if (assigned !== targetName) {
+          nextRoomManagers[room] = assigned;
+        }
+      }
       await persistManagers(
         nextPrimary,
         nextList,
-        `ลบรายชื่อผู้รับผิดชอบ "${targetName}" เรียบร้อยแล้ว`
+        `ลบรายชื่อผู้รับผิดชอบ "${targetName}" เรียบร้อยแล้ว`,
+        nextRoomManagers
       );
       setConfirmDeleteManagerIdx(null);
       if (editingManagerIdx === idx) setEditingManagerIdx(null);
@@ -961,7 +1017,12 @@ export function SettingsView({
       const nextRooms = [...activeComputerRooms];
       nextRooms[idx] = trimmed;
       const res = await api.updateComputerRooms(nextRooms, { from: oldName, to: trimmed });
-      onSettingsUpdated({ ...settings, computerRooms: res.computerRooms });
+      setRoomManagers(res.roomManagers);
+      onSettingsUpdated({
+        ...settings,
+        computerRooms: res.computerRooms,
+        roomManagers: res.roomManagers,
+      });
       setEditingRoomIdx(null);
 
       const syncNotes: string[] = [];
@@ -987,7 +1048,12 @@ export function SettingsView({
     try {
       const nextRooms = activeComputerRooms.filter((_, i) => i !== idx);
       const res = await api.updateComputerRooms(nextRooms);
-      onSettingsUpdated({ ...settings, computerRooms: res.computerRooms });
+      setRoomManagers(res.roomManagers);
+      onSettingsUpdated({
+        ...settings,
+        computerRooms: res.computerRooms,
+        roomManagers: res.roomManagers,
+      });
       setConfirmDeleteRoomIdx(null);
       if (editingRoomIdx === idx) setEditingRoomIdx(null);
       onNotify('success', `ลบห้องคอมพิวเตอร์ "${targetName}" ออกจากรายการแล้ว`);
@@ -1002,7 +1068,12 @@ export function SettingsView({
     setResettingRooms(true);
     try {
       const res = await api.updateComputerRooms([...COMPUTER_ROOMS]);
-      onSettingsUpdated({ ...settings, computerRooms: res.computerRooms });
+      setRoomManagers(res.roomManagers);
+      onSettingsUpdated({
+        ...settings,
+        computerRooms: res.computerRooms,
+        roomManagers: res.roomManagers,
+      });
       setConfirmResetRooms(false);
       setEditingRoomIdx(null);
       setConfirmDeleteRoomIdx(null);
@@ -1038,7 +1109,12 @@ export function SettingsView({
 
     try {
       const res = await api.updateComputerRooms(nextRooms);
-      onSettingsUpdated({ ...settings, computerRooms: res.computerRooms });
+      setRoomManagers(res.roomManagers);
+      onSettingsUpdated({
+        ...settings,
+        computerRooms: res.computerRooms,
+        roomManagers: res.roomManagers,
+      });
       onNotify('success', `จัดลำดับห้องคอมพิวเตอร์ "${moved}" เรียบร้อยแล้ว`);
     } catch (err) {
       onSettingsUpdated({ ...settings, computerRooms: previousRooms });
@@ -1060,6 +1136,7 @@ export function SettingsView({
       academicYear,
       labManager,
       labManagers,
+      roomManagers,
       colors: nextColors,
     });
   };
@@ -1072,6 +1149,7 @@ export function SettingsView({
       academicYear,
       labManager,
       labManagers,
+      roomManagers,
       colors: presetColors,
     });
   };
@@ -1090,12 +1168,16 @@ export function SettingsView({
         academicYear: academicYear.trim(),
         labManager: labManager.trim(),
         labManagers,
+        roomManagers,
         colors,
         scheduleTimes: settings.scheduleTimes,
       });
       setLabManager(updated.labManager);
       if (updated.labManagers) {
         setLabManagers(updated.labManagers);
+      }
+      if (updated.roomManagers) {
+        setRoomManagers(updated.roomManagers);
       }
       onSettingsUpdated(updated);
       onNotify('success', 'บันทึกการตั้งค่าระบบและชุดสีเรียบร้อยแล้ว');
@@ -1346,6 +1428,75 @@ export function SettingsView({
                       </>
                     )}
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Per-Room Manager Assignment Subpanel */}
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Monitor className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                ผู้รับผิดชอบแยกตามห้องคอมพิวเตอร์ ({activeComputerRooms.length} ห้อง)
+              </span>
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              กำหนดผู้รับผิดชอบแต่ละห้องได้อย่างอิสระ (หากไม่ระบุ จะใช้ผู้รับผิดชอบหลัก)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {activeComputerRooms.map((roomName) => {
+              const assignedManager = roomManagers[roomName] || '';
+              const isCustom = Boolean(assignedManager);
+              const isSavingThis = savingRoomManagerKey === roomName;
+
+              return (
+                <div
+                  key={roomName}
+                  className="flex flex-col gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Monitor className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        {roomName}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-medium shrink-0 ${
+                        isSavingThis
+                          ? 'text-blue-600 dark:text-blue-400'
+                          : isCustom
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {isSavingThis
+                        ? 'กำลังบันทึก...'
+                        : isCustom
+                          ? 'กำหนดแยกเฉพาะห้อง'
+                          : 'ใช้ผู้รับผิดชอบหลัก'}
+                    </span>
+                  </div>
+
+                  <select
+                    aria-label={`ผู้รับผิดชอบห้อง ${roomName}`}
+                    value={assignedManager}
+                    disabled={isSavingThis}
+                    onChange={(e) => void handleRoomManagerChange(roomName, e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
+                  >
+                    <option value="">ใช้ผู้รับผิดชอบหลัก ({labManager})</option>
+                    {labManagers.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               );
             })}
@@ -1836,10 +1987,15 @@ export function SettingsView({
                         className="flex-1 rounded-md border border-emerald-400 bg-white dark:bg-slate-800 px-2.5 py-1 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     ) : (
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
+                      <div className="min-w-0">
+                        <span className="block text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
                           {roomName}
                         </span>
+                        {roomManagers[roomName] && (
+                          <span className="block text-[11px] text-emerald-700 dark:text-emerald-400 truncate">
+                            ผู้รับผิดชอบ: {roomManagers[roomName]}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -2029,6 +2185,7 @@ export function SettingsView({
                 academicYear: res.updatedAcademicYear,
                 labManager,
                 labManagers,
+                roomManagers,
                 colors,
               });
             }
@@ -2054,6 +2211,7 @@ export function SettingsView({
                 academicYear: res.updatedAcademicYear,
                 labManager,
                 labManagers,
+                roomManagers,
                 colors,
               });
             }

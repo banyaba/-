@@ -1027,6 +1027,7 @@ export default function App() {
                   usageTypes={usageTypes}
                   defaultRecorder={settings.labManager}
                   labManagers={settings.labManagers}
+                  roomManagers={settings.roomManagers}
                   editingLog={editingLog}
                   onCancelEdit={() => setEditingLog(null)}
                   onLogSaved={(saved, isEdit) => {

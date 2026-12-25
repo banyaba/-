@@ -18,6 +18,8 @@ import {
   DEFAULT_SCHEDULE_TIMES,
   getActiveClassList,
   getActiveComputerRooms,
+  getRoomManager,
+  getRoomManagersLabel,
   WEEKDAYS_MON_FRI,
   type AppSettings,
   type DayOfWeek,
@@ -349,7 +351,7 @@ export function TeachingSchedulePanel({
         setFormSubjectChoice('__custom__');
         setFormCustomSubject('วิทยาการคำนวณ');
       }
-      setFormTeacherName(settings.labManager || '');
+      setFormTeacherName(getRoomManager(settings, computerRoom));
       setFormNote('');
     }
   };
@@ -613,7 +615,7 @@ export function TeachingSchedulePanel({
             ตารางการใช้ห้องคอมพิวเตอร์ประจำสัปดาห์ (วันจันทร์ – วันศุกร์)
           </p>
           <p className="text-xs text-slate-600">
-            ปีการศึกษา {settings.academicYear} · ผู้รับผิดชอบ: {settings.labManager} · พิมพ์เมื่อ{' '}
+            ปีการศึกษา {settings.academicYear} · ผู้รับผิดชอบ: {getRoomManagersLabel(settings, roomFilter)} · พิมพ์เมื่อ{' '}
             {formatThaiFullDate(getTodayISO())}
           </p>
         </div>
@@ -642,7 +644,7 @@ export function TeachingSchedulePanel({
                       ห้องปฏิบัติการคอมพิวเตอร์ ({room})
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      ตารางสอนวันจันทร์ – วันศุกร์ (คาบที่ 1 – 6)
+                      ตารางสอนวันจันทร์ – วันศุกร์ (คาบที่ 1 – 6) · ผู้รับผิดชอบ: {getRoomManager(settings, room)}
                     </p>
                   </div>
                 </div>

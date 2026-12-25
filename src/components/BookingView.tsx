@@ -22,6 +22,7 @@ import {
   EXTERNAL_VISITOR_CLASS,
   getActiveClassList,
   getActiveComputerRooms,
+  getRoomManager,
   type AppSettings,
   type BookingMode,
   type BookingStatus,
@@ -397,7 +398,7 @@ export function BookingView({
     }
     setDecisionTarget({ booking, status });
     setDecisionNote(booking.decisionNote || '');
-    setDecidedBy(defaultManager || 'ผู้ดูแลระบบ');
+    setDecidedBy(getRoomManager(settings, booking.computerRoom) || defaultManager || 'ผู้ดูแลระบบ');
   };
 
   const handleConfirmDecision = async (e: React.FormEvent) => {

@@ -362,22 +362,54 @@ export function sanitizeComputerRooms(raw: unknown): string[] {
   return result.length > 0 ? result : [...COMPUTER_ROOMS];
 }
 
+export function sanitizeRoomManagers(
+  raw: unknown,
+  allowedRooms: string[],
+  availableManagers: string[]
+): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const roomSet = new Set(allowedRooms);
+  const managerSet = new Set(availableManagers);
+  const result: Record<string, string> = {};
+  let count = 0;
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= LIMITS.COMPUTER_ROOMS_MAX) break;
+    if (typeof value !== 'string') continue;
+    const cleanRoom = clampString(key, LIMITS.ROOM_MAX);
+    const cleanManager = clampString(value, LIMITS.RECORDER_MAX);
+    if (!cleanRoom || !cleanManager) continue;
+    if (!roomSet.has(cleanRoom)) continue;
+    if (!managerSet.has(cleanManager)) continue;
+    result[cleanRoom] = cleanManager;
+    count += 1;
+  }
+
+  return result;
+}
+
 function mapSettings(data: Record<string, unknown>): {
   settings: AppSettings;
   usageTypes: string[];
 } {
   const rawColors = (data.colors as Record<string, string> | undefined) || {};
   const primaryManager = String(data.labManager || DEFAULT_SETTINGS.labManager);
+  const labManagers = sanitizeLabManagers(data.labManagers, primaryManager);
+  const computerRooms = sanitizeComputerRooms(data.computerRooms);
+  const roomManagers = sanitizeRoomManagers(data.roomManagers, computerRooms, labManagers);
   return {
     settings: {
       schoolName: String(data.schoolName || DEFAULT_SETTINGS.schoolName),
       academicYear: String(data.academicYear || DEFAULT_SETTINGS.academicYear),
       labManager: primaryManager,
-      labManagers: sanitizeLabManagers(data.labManagers, primaryManager),
+      labManagers,
+      roomManagers,
       colors: sanitizeThemeColors(rawColors),
       scheduleTimes: sanitizeScheduleTimes(data.scheduleTimes),
       classList: sanitizeClassList(data.classList),
-      computerRooms: sanitizeComputerRooms(data.computerRooms),
+      computerRooms,
     },
     usageTypes: Array.isArray(data.usageTypes)
       ? data.usageTypes.map(String)
@@ -1655,6 +1687,11 @@ export const firestoreApi = {
       const nextComputerRooms = sanitizeComputerRooms(
         payload.computerRooms ?? existingData.computerRooms
       );
+      const nextRoomManagers = sanitizeRoomManagers(
+        payload.roomManagers ?? existingData.roomManagers,
+        nextComputerRooms,
+        nextLabManagers
+      );
 
       if (snap.exists()) {
         await updateDoc(ref, {
@@ -1662,6 +1699,7 @@ export const firestoreApi = {
           academicYear,
           labManager,
           labManagers: nextLabManagers,
+          roomManagers: nextRoomManagers,
           colors,
           classList: nextClassList,
           computerRooms: nextComputerRooms,
@@ -1673,6 +1711,7 @@ export const firestoreApi = {
           academicYear,
           labManager,
           labManagers: nextLabManagers,
+          roomManagers: nextRoomManagers,
           colors,
           usageTypes: [...DEFAULT_USAGE_TYPES],
           scheduleTimes: existingScheduleTimes,
@@ -1688,6 +1727,7 @@ export const firestoreApi = {
         academicYear,
         labManager,
         labManagers: nextLabManagers,
+        roomManagers: nextRoomManagers,
         colors,
         scheduleTimes: existingScheduleTimes,
         classList: nextClassList,
@@ -1700,8 +1740,13 @@ export const firestoreApi = {
 
   updateLabManagers: async (
     primaryManager: string,
-    managers: string[]
-  ): Promise<{ labManager: string; labManagers: string[] }> => {
+    managers: string[],
+    roomManagers?: Record<string, string>
+  ): Promise<{
+    labManager: string;
+    labManagers: string[];
+    roomManagers: Record<string, string>;
+  }> => {
     const uid = getActorUid();
     const seen = new Set<string>();
     const cleanedList: string[] = [];
@@ -1726,10 +1771,19 @@ export const firestoreApi = {
     try {
       const ref = doc(db, 'settings', 'app');
       const snap = await getDoc(ref);
+      const existingData = snap.exists() ? (snap.data() as Record<string, unknown>) : {};
+      const existingRooms = sanitizeComputerRooms(existingData.computerRooms);
+      const nextRoomManagers = sanitizeRoomManagers(
+        roomManagers ?? existingData.roomManagers,
+        existingRooms,
+        cleanedList
+      );
+
       if (snap.exists()) {
         await updateDoc(ref, {
           labManager: resolvedPrimary,
           labManagers: cleanedList,
+          roomManagers: nextRoomManagers,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -1738,6 +1792,7 @@ export const firestoreApi = {
           academicYear: DEFAULT_SETTINGS.academicYear,
           labManager: resolvedPrimary,
           labManagers: cleanedList,
+          roomManagers: nextRoomManagers,
           colors: sanitizeThemeColors(),
           usageTypes: [...DEFAULT_USAGE_TYPES],
           scheduleTimes: sanitizeScheduleTimes(undefined),
@@ -1751,7 +1806,50 @@ export const firestoreApi = {
       return {
         labManager: resolvedPrimary,
         labManagers: cleanedList,
+        roomManagers: nextRoomManagers,
       };
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  },
+
+  updateRoomManagers: async (
+    roomManagers: Record<string, string>
+  ): Promise<{ roomManagers: Record<string, string> }> => {
+    const uid = getActorUid();
+    const path = 'settings/app';
+    try {
+      const ref = doc(db, 'settings', 'app');
+      const snap = await getDoc(ref);
+      const existingData = snap.exists() ? (snap.data() as Record<string, unknown>) : {};
+      const existingRooms = sanitizeComputerRooms(existingData.computerRooms);
+      const primaryManager = String(existingData.labManager || DEFAULT_SETTINGS.labManager);
+      const existingManagers = sanitizeLabManagers(existingData.labManagers, primaryManager);
+      const nextRoomManagers = sanitizeRoomManagers(roomManagers, existingRooms, existingManagers);
+
+      if (snap.exists()) {
+        await updateDoc(ref, {
+          roomManagers: nextRoomManagers,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(ref, {
+          schoolName: DEFAULT_SETTINGS.schoolName,
+          academicYear: DEFAULT_SETTINGS.academicYear,
+          labManager: primaryManager,
+          labManagers: existingManagers,
+          roomManagers: nextRoomManagers,
+          colors: sanitizeThemeColors(),
+          usageTypes: [...DEFAULT_USAGE_TYPES],
+          scheduleTimes: sanitizeScheduleTimes(undefined),
+          classList: [...CLASS_LIST],
+          computerRooms: [...COMPUTER_ROOMS],
+          ownerId: uid,
+          visibility: 'school',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      return { roomManagers: nextRoomManagers };
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
@@ -1884,6 +1982,7 @@ export const firestoreApi = {
     renameMap?: { from: string; to: string }
   ): Promise<{
     computerRooms: string[];
+    roomManagers: Record<string, string>;
     renamedLogs: number;
     renamedSchedules: number;
   }> => {
@@ -1911,9 +2010,23 @@ export const firestoreApi = {
     try {
       const ref = doc(db, 'settings', 'app');
       const snap = await getDoc(ref);
+      let nextRoomManagers: Record<string, string> = {};
       if (snap.exists()) {
+        const existingData = snap.data() as Record<string, unknown>;
+        const primaryManager = String(existingData.labManager || DEFAULT_SETTINGS.labManager);
+        const existingManagers = sanitizeLabManagers(existingData.labManagers, primaryManager);
+        const rawRoomManagers =
+          existingData.roomManagers && typeof existingData.roomManagers === 'object'
+            ? { ...(existingData.roomManagers as Record<string, string>) }
+            : {};
+        if (shouldRename && rawRoomManagers[renameFrom]) {
+          rawRoomManagers[renameTo] = rawRoomManagers[renameFrom];
+          delete rawRoomManagers[renameFrom];
+        }
+        nextRoomManagers = sanitizeRoomManagers(rawRoomManagers, cleanedList, existingManagers);
         await updateDoc(ref, {
           computerRooms: cleanedList,
+          roomManagers: nextRoomManagers,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -1922,6 +2035,7 @@ export const firestoreApi = {
           academicYear: DEFAULT_SETTINGS.academicYear,
           labManager: DEFAULT_SETTINGS.labManager,
           labManagers: sanitizeLabManagers(undefined, DEFAULT_SETTINGS.labManager),
+          roomManagers: {},
           colors: sanitizeThemeColors(),
           usageTypes: [...DEFAULT_USAGE_TYPES],
           scheduleTimes: sanitizeScheduleTimes(undefined),
@@ -1979,6 +2093,7 @@ export const firestoreApi = {
 
       return {
         computerRooms: cleanedList,
+        roomManagers: nextRoomManagers,
         renamedLogs,
         renamedSchedules,
       };
@@ -2666,6 +2781,11 @@ export const firestoreApi = {
         const computerRooms = sanitizeComputerRooms(
           incomingSettings.computerRooms || currentMapped.settings.computerRooms
         );
+        const roomManagers = sanitizeRoomManagers(
+          incomingSettings.roomManagers ?? currentMapped.settings.roomManagers,
+          computerRooms,
+          labManagers
+        );
 
         const settingsRef = doc(db, 'settings', 'app');
         if (settingsSnap.exists()) {
@@ -2677,6 +2797,7 @@ export const firestoreApi = {
               academicYear: cleanYear,
               labManager,
               labManagers,
+              roomManagers,
               colors,
               usageTypes,
               scheduleTimes,
@@ -2694,6 +2815,7 @@ export const firestoreApi = {
               academicYear: cleanYear,
               labManager,
               labManagers,
+              roomManagers,
               colors,
               usageTypes,
               scheduleTimes,

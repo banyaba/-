@@ -159,7 +159,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'schoolName', 'academicYear', 'labManager', 'labManagers', 'colors',
-          'usageTypes', 'scheduleTimes', 'classList', 'computerRooms', 'ownerId', 'visibility', 'updatedAt'
+          'usageTypes', 'scheduleTimes', 'classList', 'computerRooms', 'roomManagers',
+          'ownerId', 'visibility', 'updatedAt'
         ])
         && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 160
         && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 10
@@ -196,6 +197,10 @@ service cloud.firestore {
           && data.computerRooms[0] is string
           && data.computerRooms[0].size() >= 1
           && data.computerRooms[0].size() <= 32
+        ))
+        && (!('roomManagers' in data) || (
+          data.roomManagers is map
+          && data.roomManagers.size() <= 20
         ))
         && isValidId(data.ownerId)
         && data.visibility is string && data.visibility == 'school' && data.visibility.size() <= 20
@@ -390,7 +395,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'schoolName', 'academicYear', 'labManager', 'labManagers', 'colors',
-          'usageTypes', 'scheduleTimes', 'classList', 'computerRooms', 'updatedAt'
+          'usageTypes', 'scheduleTimes', 'classList', 'computerRooms', 'roomManagers', 'updatedAt'
         ]);
       allow delete: if false;
     }

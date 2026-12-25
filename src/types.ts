@@ -217,6 +217,7 @@ export interface AppSettings {
   academicYear: string; // Buddhist Era string e.g. '2569'
   labManager: string;
   labManagers?: string[];
+  roomManagers?: Record<string, string>;
   colors: ThemeColors;
   scheduleTimes?: ScheduleTimeSettings;
   classList?: string[];
@@ -236,6 +237,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   academicYear: '2569',
   labManager: 'ครูธนากร สุขสวัสดิ์',
   labManagers: ['ครูธนากร สุขสวัสดิ์'],
+  roomManagers: {},
   colors: DEFAULT_THEME_COLORS,
   scheduleTimes: DEFAULT_SCHEDULE_TIMES,
   classList: [...CLASS_LIST],
@@ -256,6 +258,30 @@ export function getActiveComputerRooms(settings?: Partial<AppSettings>): string[
     return rooms;
   }
   return [...COMPUTER_ROOMS];
+}
+
+export function getRoomManager(settings?: Partial<AppSettings>, room?: string): string {
+  const fallback = settings?.labManager?.trim() || DEFAULT_SETTINGS.labManager;
+  const cleanRoom = room?.trim();
+  if (cleanRoom && cleanRoom !== 'all') {
+    const assigned = settings?.roomManagers?.[cleanRoom]?.trim();
+    if (assigned) return assigned;
+  }
+  return fallback;
+}
+
+export function getRoomManagersLabel(settings?: Partial<AppSettings>, roomFilter?: string): string {
+  const cleanRoom = roomFilter?.trim();
+  if (cleanRoom && cleanRoom !== 'all') {
+    return getRoomManager(settings, cleanRoom);
+  }
+  const rooms = getActiveComputerRooms(settings);
+  const map = settings?.roomManagers || {};
+  const hasCustom = rooms.some((r) => Boolean(map[r]?.trim()));
+  if (!hasCustom) {
+    return settings?.labManager?.trim() || DEFAULT_SETTINGS.labManager;
+  }
+  return rooms.map((r) => `${r}: ${getRoomManager(settings, r)}`).join(' · ');
 }
 
 export interface LabDatabase {

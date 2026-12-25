@@ -34,6 +34,7 @@ interface AddDataViewProps {
   usageTypes: string[];
   defaultRecorder: string;
   labManagers?: string[];
+  roomManagers?: Record<string, string>;
   editingLog: UsageLog | null;
   onCancelEdit: () => void;
   onLogSaved: (log: UsageLog, isEdit: boolean) => void;
@@ -51,6 +52,7 @@ export function AddDataView({
   usageTypes,
   defaultRecorder,
   labManagers,
+  roomManagers,
   editingLog,
   onCancelEdit,
   onLogSaved,
@@ -59,6 +61,11 @@ export function AddDataView({
   onNotify,
 }: AddDataViewProps) {
   const [activeTab, setActiveTab] = useState<'individual' | 'batch' | 'external'>('individual');
+
+  const resolveManagerForRoom = (room: string): string => {
+    const assigned = roomManagers?.[room]?.trim();
+    return assigned || defaultRecorder;
+  };
 
   const managerOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -99,7 +106,9 @@ export function AddDataView({
   const [indUsageTypes, setIndUsageTypes] = useState<string[]>(['ค้นคว้าข้อมูล']);
   const [indCustomUsage, setIndCustomUsage] = useState('');
   const [indNote, setIndNote] = useState('');
-  const [indRecorder, setIndRecorder] = useState(defaultRecorder);
+  const [indRecorder, setIndRecorder] = useState(() =>
+    resolveManagerForRoom(computerRooms[0] || '')
+  );
   const [indSaving, setIndSaving] = useState(false);
 
   // Batch Tab State
@@ -108,7 +117,9 @@ export function AddDataView({
   const [batchComputerRoom, setBatchComputerRoom] = useState(() => computerRooms[0] || '');
   const [batchClass, setBatchClass] = useState(() => defaultPopulatedClass);
   const [batchSubjectName, setBatchSubjectName] = useState('');
-  const [batchRecorder, setBatchRecorder] = useState(defaultRecorder);
+  const [batchRecorder, setBatchRecorder] = useState(() =>
+    resolveManagerForRoom(computerRooms[0] || '')
+  );
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [batchStationMap, setBatchStationMap] = useState<Record<string, string>>({});
   const [batchUsageTypes, setBatchUsageTypes] = useState<string[]>(['ค้นคว้าข้อมูล']);
@@ -128,7 +139,9 @@ export function AddDataView({
   const [extUsageTypes, setExtUsageTypes] = useState<string[]>(['ค้นคว้าข้อมูล']);
   const [extCustomUsage, setExtCustomUsage] = useState('');
   const [extNote, setExtNote] = useState('');
-  const [extRecorder, setExtRecorder] = useState(defaultRecorder);
+  const [extRecorder, setExtRecorder] = useState(() =>
+    resolveManagerForRoom(computerRooms[0] || '')
+  );
   const [extSaving, setExtSaving] = useState(false);
 
   // Sync default subject when subjects load
@@ -352,7 +365,7 @@ export function AddDataView({
     setIndNote('');
     setIndCustomUsage('');
     setIndUsageTypes(usageTypes[0] ? [usageTypes[0]] : []);
-    setIndRecorder(defaultRecorder);
+    setIndRecorder(resolveManagerForRoom(indComputerRoom));
     if (classStudents.length > 0) {
       setIndManualName(false);
       setIndStudentName(classStudents[0].name);
@@ -468,7 +481,7 @@ export function AddDataView({
     setExtCustomUsage('');
     setExtUsageTypes(usageTypes[0] ? [usageTypes[0]] : []);
     setExtNote('');
-    setExtRecorder(defaultRecorder);
+    setExtRecorder(resolveManagerForRoom(extComputerRoom));
   };
 
   const handleExternalSubmit = async (e: React.FormEvent) => {
@@ -652,7 +665,13 @@ export function AddDataView({
                 <select
                   id="ind-room"
                   value={indComputerRoom}
-                  onChange={(e) => setIndComputerRoom(e.target.value)}
+                  onChange={(e) => {
+                    const nextRoom = e.target.value;
+                    setIndComputerRoom(nextRoom);
+                    if (!editingLog) {
+                      setIndRecorder(resolveManagerForRoom(nextRoom));
+                    }
+                  }}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {Array.from(
@@ -1041,7 +1060,11 @@ export function AddDataView({
               <select
                 id="batch-room"
                 value={batchComputerRoom}
-                onChange={(e) => setBatchComputerRoom(e.target.value)}
+                onChange={(e) => {
+                  const nextRoom = e.target.value;
+                  setBatchComputerRoom(nextRoom);
+                  setBatchRecorder(resolveManagerForRoom(nextRoom));
+                }}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 {computerRooms.map((room) => (
@@ -1395,7 +1418,13 @@ export function AddDataView({
                   <select
                     id="ext-room"
                     value={extComputerRoom}
-                    onChange={(e) => setExtComputerRoom(e.target.value)}
+                    onChange={(e) => {
+                      const nextRoom = e.target.value;
+                      setExtComputerRoom(nextRoom);
+                      if (!editingLog) {
+                        setExtRecorder(resolveManagerForRoom(nextRoom));
+                      }
+                    }}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     {Array.from(

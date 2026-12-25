@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import {
   getActiveComputerRooms,
+  getRoomManager,
+  getRoomManagersLabel,
   THAI_MONTHS,
   type AppSettings,
   type UsageLog,
@@ -560,7 +562,7 @@ export function ReportsView({ logs, settings, onNotify }: ReportsViewProps) {
           <h2 className="text-lg font-bold text-slate-900">{settings.schoolName}</h2>
           <p className="mt-1 text-base font-semibold text-indigo-900">{reportTitle}</p>
           <p className="mt-1 text-xs text-slate-500">
-            ปีการศึกษา {settings.academicYear} · ขอบเขต: {reportRoomLabel} · ผู้รับผิดชอบห้องคอมพิวเตอร์: {settings.labManager}
+            ปีการศึกษา {settings.academicYear} · ขอบเขต: {reportRoomLabel} · ผู้รับผิดชอบห้องคอมพิวเตอร์: {getRoomManagersLabel(settings, applied.roomFilter)}
           </p>
         </header>
 
@@ -701,7 +703,7 @@ export function ReportsView({ logs, settings, onNotify }: ReportsViewProps) {
           </div>
           <div>
             <p className="mb-8">ลงชื่อ ............................................</p>
-            <p>({settings.labManager})</p>
+            <p>({getRoomManager(settings, applied.roomFilter)})</p>
             <p className="mt-1 font-semibold">ผู้รับผิดชอบ</p>
           </div>
         </section>
