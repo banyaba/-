@@ -9,6 +9,7 @@ export type PageId =
   | 'students'
   | 'subjects'
   | 'reports'
+  | 'admin-access'
   | 'settings';
 
 export const CLASS_LIST: readonly string[] = [

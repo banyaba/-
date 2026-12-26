@@ -62,6 +62,7 @@ import { StudentsView } from './components/StudentsView';
 import { SubjectsView } from './components/SubjectsView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
+import { AdminAccessPanel } from './components/AdminAccessPanel';
 import { ToastContainer, type ToastItem } from './components/Toast';
 
 interface NavItem {
@@ -141,6 +142,15 @@ const NAV_ITEMS: NavItem[] = [
     iconClass: 'bg-sky-50 text-sky-600 dark:bg-sky-950/70 dark:text-sky-400',
     activeGradient: 'linear-gradient(135deg, #0284c7, #0891b2)',
     headerTint: 'from-sky-600 to-cyan-600',
+  },
+  {
+    id: 'admin-access',
+    label: 'ผู้ดูแลระบบและสิทธิ์',
+    icon: ShieldCheck,
+    adminOnly: true,
+    iconClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400',
+    activeGradient: 'linear-gradient(135deg, #4f46e5, #2563eb)',
+    headerTint: 'from-indigo-600 to-blue-600',
   },
   {
     id: 'settings',
@@ -1132,6 +1142,16 @@ export default function App() {
                 <ReportsView logs={logs} settings={settings} onNotify={notify} />
               )}
 
+              {activePage === 'admin-access' && role === 'admin' && (
+                <AdminAccessPanel
+                  pinHashes={pinHashes}
+                  activeAdminId={activeAdminId}
+                  activeAdminName={activeAdminName}
+                  onPinHashesChanged={setPinHashes}
+                  onNotify={notify}
+                />
+              )}
+
               {activePage === 'settings' && role === 'admin' && (
                 <SettingsView
                   settings={settings}
@@ -1149,6 +1169,7 @@ export default function App() {
                   onStudentsChanged={setStudents}
                   onUsageTypesChanged={setUsageTypes}
                   onPinHashesChanged={setPinHashes}
+                  onOpenAdminAccess={() => handleNavigate('admin-access')}
                   onClearLogsOnly={() => setLogs([])}
                   onClearAllData={() => {
                     setLogs([]);
