@@ -477,9 +477,22 @@ export function BookingView({
 
   return (
     <div className="space-y-6">
-      {/* Sub-menu Segmented Bar: รายคน | เครื่องทั้งห้อง | ตารางคาบสอน | รายงานการจอง (Admin only) */}
+      {/* Sub-menu Segmented Bar: ตารางคาบสอน | รายคน | เครื่องทั้งห้อง | รายงานการจอง (Admin only) */}
       <div className="no-print flex flex-wrap items-center justify-between gap-4">
         <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-r from-sky-50/90 via-emerald-50/80 to-teal-50/90 dark:from-slate-900 dark:to-emerald-950/40 p-1.5">
+          <button
+            type="button"
+            onClick={() => setExtraTab('schedule')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
+              effectiveTab === 'schedule'
+                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70 hover:text-indigo-700 dark:hover:text-indigo-300'
+            }`}
+          >
+            <CalendarDays className="h-4 w-4" />
+            <span>ตารางคาบสอน</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -510,19 +523,6 @@ export function BookingView({
           >
             <Users className="h-4 w-4" />
             <span>เครื่องทั้งห้อง</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setExtraTab('schedule')}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
-              effectiveTab === 'schedule'
-                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70 hover:text-indigo-700 dark:hover:text-indigo-300'
-            }`}
-          >
-            <CalendarDays className="h-4 w-4" />
-            <span>ตารางคาบสอน</span>
           </button>
 
           {role === 'admin' && (
