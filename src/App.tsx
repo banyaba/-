@@ -61,6 +61,7 @@ interface NavItem {
   label: string;
   icon: typeof PieChart;
   adminOnly?: boolean;
+  primaryAdminOnly?: boolean;
   iconClass: string;
   activeGradient: string;
   headerTint: string;
@@ -141,6 +142,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'ตั้งค่าระบบ',
     icon: Settings,
     adminOnly: true,
+    primaryAdminOnly: true,
     iconClass: 'bg-purple-50 text-purple-600 dark:bg-purple-950/70 dark:text-purple-400',
     activeGradient: 'linear-gradient(135deg, #9333ea, #c026d3)',
     headerTint: 'from-purple-600 to-fuchsia-600',
@@ -379,10 +381,13 @@ export default function App() {
     };
   }, [authReady]);
 
+  const isPrimaryAdmin = role === 'admin' && !activeAdminId;
+
   const visibleNavItems = useMemo(() => {
-    if (role === 'admin') return NAV_ITEMS;
-    return NAV_ITEMS.filter((item) => !item.adminOnly);
-  }, [role]);
+    if (role !== 'admin') return NAV_ITEMS.filter((item) => !item.adminOnly);
+    if (!isPrimaryAdmin) return NAV_ITEMS.filter((item) => !item.primaryAdminOnly);
+    return NAV_ITEMS;
+  }, [role, isPrimaryAdmin]);
 
   const pendingBookingCount = useMemo(
     () => bookings.filter((b) => b.status === 'pending').length,
@@ -392,15 +397,15 @@ export default function App() {
   const activeClassList = useMemo(() => getActiveClassList(settings), [settings]);
   const activeComputerRooms = useMemo(() => getActiveComputerRooms(settings), [settings]);
 
-  // Guard admin-only routes if role is 'user'
+  // Guard admin-only and primary-admin-only routes
   useEffect(() => {
-    if (role === 'user') {
-      const current = NAV_ITEMS.find((i) => i.id === activePage);
-      if (current?.adminOnly) {
-        setActivePage('statistics');
-      }
+    const current = NAV_ITEMS.find((i) => i.id === activePage);
+    if (role !== 'admin' && current?.adminOnly) {
+      setActivePage('statistics');
+    } else if (role === 'admin' && !isPrimaryAdmin && current?.primaryAdminOnly) {
+      setActivePage('statistics');
     }
-  }, [role, activePage]);
+  }, [role, isPrimaryAdmin, activePage]);
 
   const handleGoogleSignOut = async () => {
     try {
@@ -853,7 +858,7 @@ export default function App() {
                 />
               )}
 
-              {activePage === 'settings' && role === 'admin' && (
+              {activePage === 'settings' && role === 'admin' && isPrimaryAdmin && (
                 <SettingsView
                   settings={settings}
                   students={students}

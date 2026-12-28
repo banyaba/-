@@ -87,7 +87,7 @@ const PERMISSION_ROWS: PermissionRow[] = [
   {
     feature: 'ตั้งค่าระบบ (ข้อมูลโรงเรียน, ห้องคอม, ผู้รับผิดชอบ, สีระบบ, สำรองข้อมูล)',
     primaryAdmin: true,
-    extraAdmin: true,
+    extraAdmin: false,
     generalUser: false,
   },
   {
@@ -392,7 +392,7 @@ export function AdminAccessPanel({
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isPrimaryAdmin
                   ? 'แก้ไขรหัส PIN หลัก และเพิ่มบัญชีผู้ดูแลระบบเพิ่มเติมพร้อมตั้งรหัสผ่านใหม่ได้ (สูงสุด 4 คน)'
-                  : 'ผู้ดูแลระบบเพิ่มเติมไม่สามารถดูหรือแก้ไขรหัสผ่านของผู้ดูแลระบบหลักและบุคคลอื่นได้'}
+                  : 'ผู้ดูแลระบบเพิ่มเติมสามารถเปลี่ยนได้เฉพาะรหัส PIN 6 หลักของบัญชีตนเอง (ไม่สามารถเข้าถึงตั้งค่าระบบหรือแก้ไขรหัสผู้อื่น)'}
               </p>
             </div>
           </div>
@@ -587,10 +587,10 @@ export function AdminAccessPanel({
               <Lock className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                 <div className="font-semibold">
-                  จำกัดสิทธิ์การเข้าถึงรหัสผ่าน: บัญชี &ldquo;{myExtraAdmin?.name || activeAdminName || 'ผู้ดูแลระบบเพิ่มเติม'}&rdquo;
+                  จำกัดสิทธิ์การเข้าถึง: บัญชี &ldquo;{myExtraAdmin?.name || activeAdminName || 'ผู้ดูแลระบบเพิ่มเติม'}&rdquo;
                 </div>
                 <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-                  คุณอยู่ในสิทธิ์ <strong>ผู้ดูแลระบบเพิ่มเติม</strong> จึงไม่สามารถดูรายชื่อ แก้ไข หรือลบรหัสผ่าน PIN ของผู้ดูแลระบบหลัก ผู้ใช้งานทั่วไป หรือผู้ดูแลระบบท่านอื่นได้ (เปลี่ยนได้เฉพาะรหัส PIN 6 หลักของตนเองเท่านั้น)
+                  สิทธิ์ <strong>ผู้ดูแลระบบเพิ่มเติม</strong> ไม่สามารถเข้าถึงหน้า <strong>ตั้งค่าระบบ</strong> หรือดูและแก้ไขรหัส PIN ของผู้ดูแลระบบหลัก ผู้ใช้งานทั่วไป และบุคคลอื่นได้ (เปลี่ยนได้เฉพาะรหัส PIN 6 หลักของบัญชีตนเองเท่านั้น)
                 </p>
               </div>
             </div>

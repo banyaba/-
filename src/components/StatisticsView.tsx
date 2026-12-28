@@ -76,6 +76,27 @@ const USAGE_CHART_COLORS: readonly string[] = [
   '#c026d3', // fuchsia-600
 ];
 
+interface MonthBarColor {
+  top: string;
+  bottom: string;
+  text: string;
+}
+
+const MONTHLY_BAR_PALETTE: readonly MonthBarColor[] = [
+  { top: '#0284c7', bottom: '#38bdf8', text: '#0369a1' }, // ม.ค. sky
+  { top: '#2563eb', bottom: '#60a5fa', text: '#1d4ed8' }, // ก.พ. blue
+  { top: '#4f46e5', bottom: '#818cf8', text: '#4338ca' }, // มี.ค. indigo
+  { top: '#7c3aed', bottom: '#a78bfa', text: '#6d28d9' }, // เม.ย. violet
+  { top: '#9333ea', bottom: '#c084fc', text: '#7e22ce' }, // พ.ค. purple
+  { top: '#c026d3', bottom: '#e879f9', text: '#a21caf' }, // มิ.ย. fuchsia
+  { top: '#db2777', bottom: '#f472b6', text: '#be185d' }, // ก.ค. pink
+  { top: '#e11d48', bottom: '#fb7185', text: '#be123c' }, // ส.ค. rose
+  { top: '#ea580c', bottom: '#fb923c', text: '#c2410c' }, // ก.ย. orange
+  { top: '#d97706', bottom: '#fbbf24', text: '#b45309' }, // ต.ค. amber
+  { top: '#059669', bottom: '#34d399', text: '#047857' }, // พ.ย. emerald
+  { top: '#0d9488', bottom: '#2dd4bf', text: '#0f766e' }, // ธ.ค. teal
+];
+
 function detectGender(name: string): 'male' | 'female' | 'unknown' {
   const n = (name || '').trim();
   if (!n) return 'unknown';
@@ -509,6 +530,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
       full: m.full,
       count: counts[idx],
       pct: total > 0 ? (counts[idx] / total) * 100 : 0,
+      color: MONTHLY_BAR_PALETTE[idx],
     }));
 
     const peak =
@@ -1021,26 +1043,36 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                 ครั้ง
               </span>
               {monthly12Peak && (
-                <span>
-                  เดือนที่มีการใช้สูงสุด:{' '}
-                  <strong className="text-blue-700 dark:text-blue-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <span>เดือนที่มีการใช้สูงสุด:</span>
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: monthly12Peak.color.top }}
+                  />
+                  <strong style={{ color: monthly12Peak.color.text }}>
                     {monthly12Peak.full}
-                  </strong>{' '}
-                  (
-                  <span className="font-mono-num font-semibold">
-                    {monthly12Peak.count.toLocaleString('th-TH')}
-                  </span>{' '}
-                  ครั้ง)
+                  </strong>
+                  <span>
+                    (
+                    <span className="font-mono-num font-semibold">
+                      {monthly12Peak.count.toLocaleString('th-TH')}
+                    </span>{' '}
+                    ครั้ง)
+                  </span>
                 </span>
               )}
             </div>
 
             {hoveredMonthIndex !== null && (
-              <div className="no-print inline-flex items-center gap-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/50 px-3 py-1 text-xs text-slate-800 dark:text-slate-100">
+              <div className="no-print inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-1 text-xs text-slate-800 dark:text-slate-100">
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: monthly12Data[hoveredMonthIndex].color.top }}
+                />
                 <span className="font-semibold">
                   {monthly12Data[hoveredMonthIndex].full}
                 </span>
-                <span className="font-mono-num text-blue-700 dark:text-blue-300 font-semibold">
+                <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
                   {monthly12Data[hoveredMonthIndex].count.toLocaleString('th-TH')} ครั้ง (
                   {monthly12Data[hoveredMonthIndex].pct.toFixed(1)}%)
                 </span>
@@ -1058,14 +1090,19 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                 aria-label={`กราฟแท่งสถิติการใช้ห้องคอมพิวเตอร์รายเดือน ปี พ.ศ. ${monthlyYear}`}
               >
                 <defs>
-                  <linearGradient id="monthlyBarGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563eb" />
-                    <stop offset="100%" stopColor="#60a5fa" />
-                  </linearGradient>
-                  <linearGradient id="monthlyBarPeakGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#4f46e5" />
-                    <stop offset="100%" stopColor="#2563eb" />
-                  </linearGradient>
+                  {MONTHLY_BAR_PALETTE.map((c, idx) => (
+                    <linearGradient
+                      key={`grad-${idx}`}
+                      id={`monthlyBarGrad-${idx}`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor={c.top} />
+                      <stop offset="100%" stopColor={c.bottom} />
+                    </linearGradient>
+                  ))}
                 </defs>
 
                 {(() => {
@@ -1157,11 +1194,9 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                                 width={barWidth}
                                 height={barH}
                                 rx={6}
-                                fill={
-                                  isPeak
-                                    ? 'url(#monthlyBarPeakGrad)'
-                                    : 'url(#monthlyBarGrad)'
-                                }
+                                fill={`url(#monthlyBarGrad-${idx})`}
+                                stroke={isHovered || isPeak ? m.color.text : 'none'}
+                                strokeWidth={isHovered ? 2 : isPeak ? 1.5 : 0}
                               />
                             ) : (
                               <rect
@@ -1170,8 +1205,8 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                                 width={barWidth}
                                 height={2}
                                 rx={1}
-                                fill="#cbd5e1"
-                                className="dark:opacity-35"
+                                fill={m.color.bottom}
+                                opacity={0.4}
                               />
                             )}
 
@@ -1182,13 +1217,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                               textAnchor="middle"
                               fontSize="11"
                               fontWeight={m.count > 0 ? '700' : '500'}
-                              fill={
-                                isPeak
-                                  ? '#4338ca'
-                                  : m.count > 0
-                                  ? '#1e40af'
-                                  : '#94a3b8'
-                              }
+                              fill={m.count > 0 ? m.color.text : '#94a3b8'}
                               className="font-mono-num select-none dark:fill-slate-200"
                             >
                               {m.count.toLocaleString('th-TH')}
@@ -1201,7 +1230,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                               textAnchor="middle"
                               fontSize="11.5"
                               fontWeight={isHovered || isPeak ? '700' : '500'}
-                              fill={isHovered || isPeak ? '#0f172a' : '#475569'}
+                              fill={isHovered || isPeak ? m.color.text : '#475569'}
                               className="select-none dark:fill-slate-300"
                             >
                               {m.short}
@@ -1226,16 +1255,27 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                   key={m.full}
                   onMouseEnter={() => setHoveredMonthIndex(idx)}
                   onMouseLeave={() => setHoveredMonthIndex(null)}
-                  className={`rounded-lg border px-3 py-2.5 transition-colors cursor-default ${
+                  className={`rounded-lg border px-3 py-2.5 transition-all cursor-default ${
                     isHovered || isPeak
-                      ? 'border-blue-300 dark:border-blue-700 bg-blue-50/70 dark:bg-blue-950/40'
+                      ? 'bg-white dark:bg-slate-800/80 shadow-xs'
                       : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40'
                   }`}
+                  style={
+                    isHovered || isPeak
+                      ? { borderColor: m.color.top }
+                      : undefined
+                  }
                 >
-                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 truncate">
-                    {m.full}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="h-2.5 w-2.5 rounded-sm shrink-0"
+                      style={{ backgroundColor: m.color.top }}
+                    />
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                      {m.full}
+                    </span>
                   </div>
-                  <div className="mt-0.5 flex items-baseline justify-between gap-1 font-mono-num">
+                  <div className="mt-1 flex items-baseline justify-between gap-1 font-mono-num">
                     <span
                       className={`text-sm font-bold ${
                         m.count > 0
@@ -1248,6 +1288,15 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
                     <span className="text-[10px] text-slate-500 dark:text-slate-400">
                       {m.pct.toFixed(0)}%
                     </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: m.count > 0 ? `${Math.max(m.pct, 4)}%` : '0%',
+                        background: `linear-gradient(90deg, ${m.color.top}, ${m.color.bottom})`,
+                      }}
+                    />
                   </div>
                 </div>
               );
