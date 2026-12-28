@@ -9,8 +9,15 @@ import {
   Users,
   Activity,
   Printer,
+  Monitor,
 } from 'lucide-react';
-import { THAI_MONTHS, type AppSettings, type UsageLog } from '../types';
+import {
+  getActiveComputerRooms,
+  getRoomManagersLabel,
+  THAI_MONTHS,
+  type AppSettings,
+  type UsageLog,
+} from '../types';
 import { filterLogsForReport, formatThaiFullDate, getTodayISO } from '../utils/thaiDate';
 
 interface StatisticsViewProps {
@@ -470,6 +477,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
   const todayISO = getTodayISO();
   const currentBeYear = new Date().getFullYear() + 543;
   const [date, setDate] = useState<string>(todayISO);
+  const [roomFilter, setRoomFilter] = useState<'all' | string>('all');
   const [monthlyYear, setMonthlyYear] = useState<number>(currentBeYear);
   const [hoveredMonthIndex, setHoveredMonthIndex] = useState<number | null>(null);
   const [printingChart, setPrintingChart] = useState<
@@ -544,7 +552,30 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
     };
   }, [logs, monthlyYear]);
 
-  const filteredLogs = useMemo(
+  const activeRooms = useMemo(() => getActiveComputerRooms(settings), [settings]);
+
+  const allKnownRooms = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const r of [
+      ...activeRooms,
+      ...logs.map((l) => (l.computerRoom || '').trim()).filter(Boolean),
+    ]) {
+      if (!seen.has(r)) {
+        seen.add(r);
+        list.push(r);
+      }
+    }
+    return list;
+  }, [activeRooms, logs]);
+
+  useEffect(() => {
+    if (roomFilter !== 'all' && !allKnownRooms.includes(roomFilter)) {
+      setRoomFilter('all');
+    }
+  }, [allKnownRooms, roomFilter]);
+
+  const dailyAllLogs = useMemo(
     () =>
       filterLogsForReport(logs, {
         type: 'daily',
@@ -558,7 +589,36 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
     [logs, date, settings.academicYear]
   );
 
-  const periodLabel = useMemo(() => `สถิติประจำวันที่ ${formatThaiFullDate(date)}`, [date]);
+  const dailyRoomCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const log of dailyAllLogs) {
+      const rm = (log.computerRoom || '').trim();
+      if (rm) {
+        map.set(rm, (map.get(rm) || 0) + 1);
+      }
+    }
+    return map;
+  }, [dailyAllLogs]);
+
+  const filteredLogs = useMemo(() => {
+    if (roomFilter === 'all') return dailyAllLogs;
+    return dailyAllLogs.filter((log) => (log.computerRoom || '').trim() === roomFilter);
+  }, [dailyAllLogs, roomFilter]);
+
+  const selectedRoomLabel = useMemo(() => {
+    if (roomFilter === 'all') return 'รวมทุกห้อง';
+    return roomFilter.startsWith('ห้อง') ? roomFilter : `ห้อง ${roomFilter}`;
+  }, [roomFilter]);
+
+  const activeRoomManagerLabel = useMemo(
+    () => getRoomManagersLabel(settings, roomFilter),
+    [settings, roomFilter]
+  );
+
+  const periodLabel = useMemo(
+    () => `สถิติประจำวันที่ ${formatThaiFullDate(date)} · ${selectedRoomLabel}`,
+    [date, selectedRoomLabel]
+  );
 
   const {
     genderPieData,
@@ -742,6 +802,61 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
             )}
           </div>
         </div>
+
+        {/* Room Filter Bar */}
+        <div className="px-6 py-3.5 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 mr-1 whitespace-nowrap">
+            <Monitor className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+            <span>แยกตามห้อง:</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setRoomFilter('all')}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
+              roomFilter === 'all'
+                ? 'border-transparent bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-xs'
+                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-sky-50/70 dark:hover:bg-slate-700'
+            }`}
+          >
+            <span>รวมทุกห้อง</span>
+            <span
+              className={`font-mono-num text-[11px] font-bold ${
+                roomFilter === 'all'
+                  ? 'text-white/90'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              ({dailyAllLogs.length.toLocaleString('th-TH')})
+            </span>
+          </button>
+
+          {allKnownRooms.map((room) => {
+            const active = roomFilter === room;
+            const count = dailyRoomCounts.get(room) || 0;
+            return (
+              <button
+                key={room}
+                type="button"
+                onClick={() => setRoomFilter(room)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
+                  active
+                    ? 'border-transparent bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-sky-50/70 dark:hover:bg-slate-700'
+                }`}
+              >
+                <span>{room}</span>
+                <span
+                  className={`font-mono-num text-[11px] font-bold ${
+                    active ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  ({count.toLocaleString('th-TH')})
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 5 Summary KPI Tiles */}
@@ -870,7 +985,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
             schoolName: settings.schoolName,
             periodLabel,
             academicYear: settings.academicYear,
-            labManager: settings.labManager,
+            labManager: activeRoomManagerLabel,
             printedDate: todayThai,
           }}
         />
@@ -892,7 +1007,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
             schoolName: settings.schoolName,
             periodLabel,
             academicYear: settings.academicYear,
-            labManager: settings.labManager,
+            labManager: activeRoomManagerLabel,
             printedDate: todayThai,
           }}
         />
@@ -915,7 +1030,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
             schoolName: settings.schoolName,
             periodLabel,
             academicYear: settings.academicYear,
-            labManager: settings.labManager,
+            labManager: activeRoomManagerLabel,
             printedDate: todayThai,
           }}
         />
@@ -938,7 +1053,7 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
             schoolName: settings.schoolName,
             periodLabel,
             academicYear: settings.academicYear,
-            labManager: settings.labManager,
+            labManager: activeRoomManagerLabel,
             printedDate: todayThai,
           }}
         />
