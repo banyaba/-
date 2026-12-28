@@ -61,7 +61,7 @@ const PERMISSION_ROWS: PermissionRow[] = [
     generalUser: true,
   },
   {
-    feature: 'ดูหน้าหลัก / ประวัติการใช้ทั้งหมด',
+    feature: 'ดูประวัติการใช้ทั้งหมด',
     primaryAdmin: true,
     extraAdmin: true,
     generalUser: false,

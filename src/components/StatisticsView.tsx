@@ -3,13 +3,14 @@ import {
   Calendar,
   BookOpen,
   PieChart,
+  BarChart3,
   GraduationCap,
   Layers,
   Users,
   Activity,
   Printer,
 } from 'lucide-react';
-import { type AppSettings, type UsageLog } from '../types';
+import { THAI_MONTHS, type AppSettings, type UsageLog } from '../types';
 import { filterLogsForReport, formatThaiFullDate, getTodayISO } from '../utils/thaiDate';
 
 interface StatisticsViewProps {
@@ -446,9 +447,12 @@ function InteractivePieCard({
 
 export function StatisticsView({ logs, settings }: StatisticsViewProps) {
   const todayISO = getTodayISO();
+  const currentBeYear = new Date().getFullYear() + 543;
   const [date, setDate] = useState<string>(todayISO);
+  const [monthlyYear, setMonthlyYear] = useState<number>(currentBeYear);
+  const [hoveredMonthIndex, setHoveredMonthIndex] = useState<number | null>(null);
   const [printingChart, setPrintingChart] = useState<
-    'gender' | 'classes' | 'subjects' | 'usage' | null
+    'gender' | 'classes' | 'subjects' | 'usage' | 'monthly12' | null
   >(null);
 
   useEffect(() => {
@@ -459,7 +463,9 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
     return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
 
-  const handlePrintChart = (target: 'gender' | 'classes' | 'subjects' | 'usage') => {
+  const handlePrintChart = (
+    target: 'gender' | 'classes' | 'subjects' | 'usage' | 'monthly12'
+  ) => {
     setPrintingChart(target);
     setTimeout(() => {
       window.print();
@@ -467,6 +473,54 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
   };
 
   const todayThai = formatThaiFullDate(todayISO);
+
+  const availableBeYears = useMemo(() => {
+    const years = new Set<number>([currentBeYear]);
+    const settingsYear = Number(settings.academicYear);
+    if (settingsYear >= 2500) years.add(settingsYear);
+    for (const log of logs) {
+      const m = /^(\d{4})-/.exec(log.date || '');
+      if (m) {
+        years.add(Number(m[1]) + 543);
+      }
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [logs, currentBeYear, settings.academicYear]);
+
+  const { monthly12Data, monthly12Total, monthly12Max, monthly12Peak } = useMemo(() => {
+    const counts = new Array<number>(12).fill(0);
+    const targetGregorianYear = monthlyYear - 543;
+
+    for (const log of logs) {
+      const match = /^(\d{4})-(\d{2})/.exec(log.date || '');
+      if (!match) continue;
+      const y = Number(match[1]);
+      const m = Number(match[2]);
+      if (y === targetGregorianYear && m >= 1 && m <= 12) {
+        counts[m - 1] += 1;
+      }
+    }
+
+    const total = counts.reduce((sum, v) => sum + v, 0);
+    const max = counts.reduce((m, v) => (v > m ? v : m), 0);
+    const data = THAI_MONTHS.map((m, idx) => ({
+      index: idx,
+      short: m.short,
+      full: m.full,
+      count: counts[idx],
+      pct: total > 0 ? (counts[idx] / total) * 100 : 0,
+    }));
+
+    const peak =
+      max > 0 ? data.find((item) => item.count === max) ?? null : null;
+
+    return {
+      monthly12Data: data,
+      monthly12Total: total,
+      monthly12Max: max,
+      monthly12Peak: peak,
+    };
+  }, [logs, monthlyYear]);
 
   const filteredLogs = useMemo(
     () =>
@@ -867,6 +921,354 @@ export function StatisticsView({ logs, settings }: StatisticsViewProps) {
           }}
         />
       </div>
+
+      {/* 12-Month Usage Statistics Card (Jan - Dec) */}
+      <section
+        className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-[var(--theme-surface)] overflow-hidden ${
+          printingChart !== null && printingChart !== 'monthly12' ? 'no-print' : ''
+        } ${printingChart === 'monthly12' ? 'print-only-container' : ''}`}
+      >
+        {/* Official Print Header (A4 only) */}
+        {printingChart === 'monthly12' && (
+          <header className="hidden print:block border-b-2 border-slate-800 pb-4 mb-4 text-center">
+            <h2 className="text-lg font-bold text-slate-900">{settings.schoolName}</h2>
+            <p className="mt-1 text-base font-semibold text-blue-900">
+              สถิติการใช้ห้องคอมพิวเตอร์รายเดือน (12 เดือน) — ประจำปี พ.ศ. {monthlyYear}
+            </p>
+            <p className="mt-1 text-xs font-medium text-slate-700">
+              แสดงจำนวนครั้งการเข้าใช้งานแยกตามเดือน มกราคม – ธันวาคม
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              ผู้รับผิดชอบห้องคอมพิวเตอร์: {settings.labManager} · รวมทั้งหมด{' '}
+              {monthly12Total.toLocaleString('th-TH')} ครั้ง
+            </p>
+          </header>
+        )}
+
+        {/* Header */}
+        <div
+          className={`${
+            printingChart === 'monthly12' ? 'print:hidden' : ''
+          } flex flex-wrap items-center justify-between gap-4 border-b border-blue-100/80 dark:border-blue-900/50 bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-transparent dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-transparent px-6 py-4`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-xs shrink-0">
+              <BarChart3 className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                สถิติการใช้ห้องคอมพิวเตอร์รายเดือน (12 เดือน)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                แสดงจำนวนครั้งการเข้าใช้งานแยกตามเดือน มกราคม – ธันวาคม
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <label
+              htmlFor="stat-monthly-year"
+              className="text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+            >
+              ปี พ.ศ.
+            </label>
+            <select
+              id="stat-monthly-year"
+              value={monthlyYear}
+              onChange={(e) => setMonthlyYear(Number(e.target.value))}
+              className="font-mono-num rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {availableBeYears.map((y) => (
+                <option key={y} value={y}>
+                  พ.ศ. {y}
+                </option>
+              ))}
+            </select>
+            <span className="font-mono-num text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+              รวม {monthly12Total.toLocaleString('th-TH')} ครั้ง
+            </span>
+            <button
+              type="button"
+              onClick={() => handlePrintChart('monthly12')}
+              className="no-print inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800/80 bg-white/95 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 shadow-2xs transition-colors whitespace-nowrap"
+              title="พิมพ์สถิติรายเดือน 12 เดือน"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>พิมพ์</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="p-6 space-y-5">
+          {/* Summary Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-300">
+              <span>
+                รวมทั้งปี พ.ศ. {monthlyYear}:{' '}
+                <strong className="font-mono-num text-slate-900 dark:text-white">
+                  {monthly12Total.toLocaleString('th-TH')}
+                </strong>{' '}
+                ครั้ง
+              </span>
+              <span>
+                เฉลี่ยต่อเดือน:{' '}
+                <strong className="font-mono-num text-slate-900 dark:text-white">
+                  {(monthly12Total / 12).toLocaleString('th-TH', {
+                    maximumFractionDigits: 1,
+                  })}
+                </strong>{' '}
+                ครั้ง
+              </span>
+              {monthly12Peak && (
+                <span>
+                  เดือนที่มีการใช้สูงสุด:{' '}
+                  <strong className="text-blue-700 dark:text-blue-300">
+                    {monthly12Peak.full}
+                  </strong>{' '}
+                  (
+                  <span className="font-mono-num font-semibold">
+                    {monthly12Peak.count.toLocaleString('th-TH')}
+                  </span>{' '}
+                  ครั้ง)
+                </span>
+              )}
+            </div>
+
+            {hoveredMonthIndex !== null && (
+              <div className="no-print inline-flex items-center gap-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/50 px-3 py-1 text-xs text-slate-800 dark:text-slate-100">
+                <span className="font-semibold">
+                  {monthly12Data[hoveredMonthIndex].full}
+                </span>
+                <span className="font-mono-num text-blue-700 dark:text-blue-300 font-semibold">
+                  {monthly12Data[hoveredMonthIndex].count.toLocaleString('th-TH')} ครั้ง (
+                  {monthly12Data[hoveredMonthIndex].pct.toFixed(1)}%)
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Interactive SVG Vertical Bar Chart */}
+          <div className="overflow-x-auto pb-1">
+            <div className="min-w-[620px]">
+              <svg
+                viewBox="0 0 760 250"
+                className="w-full h-auto"
+                role="img"
+                aria-label={`กราฟแท่งสถิติการใช้ห้องคอมพิวเตอร์รายเดือน ปี พ.ศ. ${monthlyYear}`}
+              >
+                <defs>
+                  <linearGradient id="monthlyBarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" />
+                    <stop offset="100%" stopColor="#60a5fa" />
+                  </linearGradient>
+                  <linearGradient id="monthlyBarPeakGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#4f46e5" />
+                    <stop offset="100%" stopColor="#2563eb" />
+                  </linearGradient>
+                </defs>
+
+                {(() => {
+                  const chartLeft = 46;
+                  const chartRight = 744;
+                  const chartTop = 28;
+                  const chartBottom = 204;
+                  const chartWidth = chartRight - chartLeft;
+                  const chartHeight = chartBottom - chartTop;
+                  const niceMax =
+                    monthly12Max <= 0
+                      ? 4
+                      : monthly12Max <= 4
+                      ? monthly12Max
+                      : Math.ceil(monthly12Max / 4) * 4;
+                  const tickCount = niceMax <= 4 ? niceMax : 4;
+                  const ticks = Array.from(
+                    { length: tickCount + 1 },
+                    (_, i) => i / tickCount
+                  );
+                  const slotWidth = chartWidth / 12;
+                  const barWidth = Math.min(34, slotWidth * 0.6);
+
+                  return (
+                    <>
+                      {/* Horizontal gridlines & Y-axis labels */}
+                      {ticks.map((t) => {
+                        const val = Math.round(niceMax * t);
+                        const y = chartBottom - chartHeight * t;
+                        return (
+                          <g key={t}>
+                            <line
+                              x1={chartLeft}
+                              y1={y}
+                              x2={chartRight}
+                              y2={y}
+                              stroke={t === 0 ? '#94a3b8' : '#e2e8f0'}
+                              strokeWidth={t === 0 ? 1.25 : 1}
+                              strokeDasharray={t === 0 ? undefined : '4 4'}
+                              className="dark:opacity-25"
+                            />
+                            <text
+                              x={chartLeft - 8}
+                              y={y + 4}
+                              textAnchor="end"
+                              fontSize="11"
+                              fill="#64748b"
+                              className="font-mono-num select-none"
+                            >
+                              {val.toLocaleString('th-TH')}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      {/* 12 Month Bars */}
+                      {monthly12Data.map((m, idx) => {
+                        const cx = chartLeft + slotWidth * idx + slotWidth / 2;
+                        const x = cx - barWidth / 2;
+                        const ratio = monthly12Max > 0 ? m.count / niceMax : 0;
+                        const barH = m.count > 0 ? Math.max(4, ratio * chartHeight) : 0;
+                        const y = chartBottom - barH;
+                        const isPeak = monthly12Max > 0 && m.count === monthly12Max;
+                        const isHovered = hoveredMonthIndex === idx;
+                        const isDimmed = hoveredMonthIndex !== null && !isHovered;
+
+                        return (
+                          <g
+                            key={m.short}
+                            onMouseEnter={() => setHoveredMonthIndex(idx)}
+                            onMouseLeave={() => setHoveredMonthIndex(null)}
+                            className="cursor-pointer transition-opacity duration-150"
+                            style={{ opacity: isDimmed ? 0.55 : 1 }}
+                          >
+                            {/* Invisible hover hit area */}
+                            <rect
+                              x={chartLeft + slotWidth * idx}
+                              y={chartTop - 16}
+                              width={slotWidth}
+                              height={chartHeight + 48}
+                              fill="transparent"
+                            />
+
+                            {/* Bar */}
+                            {barH > 0 ? (
+                              <rect
+                                x={x}
+                                y={y}
+                                width={barWidth}
+                                height={barH}
+                                rx={6}
+                                fill={
+                                  isPeak
+                                    ? 'url(#monthlyBarPeakGrad)'
+                                    : 'url(#monthlyBarGrad)'
+                                }
+                              />
+                            ) : (
+                              <rect
+                                x={x}
+                                y={chartBottom - 2}
+                                width={barWidth}
+                                height={2}
+                                rx={1}
+                                fill="#cbd5e1"
+                                className="dark:opacity-35"
+                              />
+                            )}
+
+                            {/* Value label above bar */}
+                            <text
+                              x={cx}
+                              y={barH > 0 ? y - 7 : chartBottom - 8}
+                              textAnchor="middle"
+                              fontSize="11"
+                              fontWeight={m.count > 0 ? '700' : '500'}
+                              fill={
+                                isPeak
+                                  ? '#4338ca'
+                                  : m.count > 0
+                                  ? '#1e40af'
+                                  : '#94a3b8'
+                              }
+                              className="font-mono-num select-none dark:fill-slate-200"
+                            >
+                              {m.count.toLocaleString('th-TH')}
+                            </text>
+
+                            {/* Month short label */}
+                            <text
+                              x={cx}
+                              y={chartBottom + 20}
+                              textAnchor="middle"
+                              fontSize="11.5"
+                              fontWeight={isHovered || isPeak ? '700' : '500'}
+                              fill={isHovered || isPeak ? '#0f172a' : '#475569'}
+                              className="select-none dark:fill-slate-300"
+                            >
+                              {m.short}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </>
+                  );
+                })()}
+              </svg>
+            </div>
+          </div>
+
+          {/* 12-Month Numeric Breakdown Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            {monthly12Data.map((m, idx) => {
+              const isPeak = monthly12Max > 0 && m.count === monthly12Max;
+              const isHovered = hoveredMonthIndex === idx;
+              return (
+                <div
+                  key={m.full}
+                  onMouseEnter={() => setHoveredMonthIndex(idx)}
+                  onMouseLeave={() => setHoveredMonthIndex(null)}
+                  className={`rounded-lg border px-3 py-2.5 transition-colors cursor-default ${
+                    isHovered || isPeak
+                      ? 'border-blue-300 dark:border-blue-700 bg-blue-50/70 dark:bg-blue-950/40'
+                      : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40'
+                  }`}
+                >
+                  <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                    {m.full}
+                  </div>
+                  <div className="mt-0.5 flex items-baseline justify-between gap-1 font-mono-num">
+                    <span
+                      className={`text-sm font-bold ${
+                        m.count > 0
+                          ? 'text-slate-900 dark:text-white'
+                          : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    >
+                      {m.count.toLocaleString('th-TH')} ครั้ง
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {m.pct.toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {monthly12Total === 0 && (
+            <p className="text-center text-xs text-slate-400 dark:text-slate-500 pt-1">
+              ยังไม่มีข้อมูลการใช้ห้องคอมพิวเตอร์ในปี พ.ศ. {monthlyYear}
+            </p>
+          )}
+        </div>
+
+        {/* Official Print Footer (A4 only) */}
+        {printingChart === 'monthly12' && (
+          <footer className="hidden print:flex mt-8 pt-3 border-t border-slate-200 items-center justify-between text-[11px] text-slate-500">
+            <span>วันที่พิมพ์: {todayThai}</span>
+            <span>{settings.schoolName}</span>
+          </footer>
+        )}
+      </section>
     </div>
   );
 }

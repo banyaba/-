@@ -1,7 +1,6 @@
 export type UserRole = 'admin' | 'user';
 
 export type PageId =
-  | 'dashboard'
   | 'add-data'
   | 'bookings'
   | 'data-table'

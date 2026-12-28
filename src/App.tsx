@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
-  LayoutDashboard,
   PlusCircle,
   Table2,
   GraduationCap,
@@ -46,7 +45,6 @@ import {
   type PinHashes,
 } from './firebase/pinAuth';
 import { AdminLoginModal } from './components/AdminLoginModal';
-import { DashboardView } from './components/DashboardView';
 import { AddDataView } from './components/AddDataView';
 import { BookingView } from './components/BookingView';
 import { DataTableView } from './components/DataTableView';
@@ -61,7 +59,7 @@ import { ToastContainer, type ToastItem } from './components/Toast';
 interface NavItem {
   id: PageId;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof PieChart;
   adminOnly?: boolean;
   iconClass: string;
   activeGradient: string;
@@ -92,15 +90,6 @@ const NAV_ITEMS: NavItem[] = [
     iconClass: 'bg-blue-50 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400',
     activeGradient: 'linear-gradient(135deg, #2563eb, #4f46e5)',
     headerTint: 'from-blue-600 to-indigo-600',
-  },
-  {
-    id: 'dashboard',
-    label: 'หน้าหลัก',
-    icon: LayoutDashboard,
-    adminOnly: true,
-    iconClass: 'bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400',
-    activeGradient: 'linear-gradient(135deg, #6366f1, #7c3aed)',
-    headerTint: 'from-indigo-600 to-violet-600',
   },
   {
     id: 'data-table',
@@ -739,18 +728,6 @@ export default function App() {
             </div>
           ) : (
             <>
-              {activePage === 'dashboard' && (
-                <DashboardView
-                  role={role}
-                  logs={logs}
-                  students={students}
-                  subjects={subjects}
-                  classList={activeClassList}
-                  academicYear={settings.academicYear}
-                  onNavigate={handleNavigate}
-                />
-              )}
-
               {activePage === 'add-data' && (
                 <AddDataView
                   role={role}
