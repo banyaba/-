@@ -118,7 +118,7 @@ export function DataTableView({
     searchRoom !== 'all';
 
   const handleDeleteOne = async () => {
-    if (!deleteTarget) return;
+    if (role !== 'admin' || !deleteTarget) return;
     setDeleting(true);
     try {
       await api.deleteLog(deleteTarget.id);
@@ -133,6 +133,7 @@ export function DataTableView({
   };
 
   const handleDeleteToday = async () => {
+    if (role !== 'admin') return;
     setDeleting(true);
     try {
       const res = await api.deleteLogsByDate(todayISO);

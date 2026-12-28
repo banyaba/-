@@ -96,7 +96,6 @@ const NAV_ITEMS: NavItem[] = [
     id: 'data-table',
     label: 'ประวัติการใช้',
     icon: Table2,
-    adminOnly: true,
     iconClass: 'bg-teal-50 text-teal-600 dark:bg-teal-950/70 dark:text-teal-400',
     activeGradient: 'linear-gradient(135deg, #0d9488, #059669)',
     headerTint: 'from-teal-600 to-emerald-600',

@@ -64,6 +64,12 @@ const PERMISSION_ROWS: PermissionRow[] = [
     feature: 'ดูประวัติการใช้ทั้งหมด',
     primaryAdmin: true,
     extraAdmin: true,
+    generalUser: true,
+  },
+  {
+    feature: 'ลบข้อมูลวันนี้ทั้งหมด / ลบประวัติการใช้',
+    primaryAdmin: true,
+    extraAdmin: true,
     generalUser: false,
   },
   {
