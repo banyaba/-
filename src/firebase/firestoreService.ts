@@ -2455,6 +2455,135 @@ export const firestoreApi = {
     }
   },
 
+  updateBooking: async (
+    id: string,
+    payload: {
+      bookingMode: BookingMode;
+      date: string;
+      startTime: string;
+      endTime: string;
+      computerRoom: string;
+      computerNumber?: string;
+      requesterName: string;
+      className: string;
+      subjectName: string;
+      seatCount: number;
+      note?: string;
+      role: UserRole;
+    }
+  ): Promise<RoomBooking> => {
+    getActorUid();
+    if (payload.role !== 'admin') {
+      throw new Error('เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่มีสิทธิ์แก้ไขรายการจอง');
+    }
+    const safeId = sanitizeId(id);
+    if (!safeId) throw new Error('รหัสการจองไม่ถูกต้อง');
+
+    const bookingMode: BookingMode =
+      payload.bookingMode === 'individual' ? 'individual' : 'full_room';
+    const date = assertValidIsoDate(payload.date);
+    const { startTime, endTime } = assertValidBookingTimeRange(payload.startTime, payload.endTime);
+    const computerRoom = clampString(payload.computerRoom, LIMITS.ROOM_MAX);
+    const computerNumber =
+      bookingMode === 'individual'
+        ? clampString(payload.computerNumber, LIMITS.STATION_MAX)
+        : '';
+    const requesterName = clampString(payload.requesterName, LIMITS.NAME_MAX);
+    const className = clampString(payload.className, LIMITS.BOOKING_CLASS_MAX);
+    const subjectName = clampString(payload.subjectName, LIMITS.NAME_MAX);
+    const note = clampString(payload.note, LIMITS.NOTE_MAX);
+    const seatCount =
+      bookingMode === 'individual'
+        ? 1
+        : Math.max(1, Math.min(100, Math.round(Number(payload.seatCount) || 30)));
+
+    if (!computerRoom || !requesterName || className.length < 2 || !subjectName) {
+      throw new Error('กรุณากรอกข้อมูลการจองให้ครบถ้วน');
+    }
+    if (bookingMode === 'individual' && !computerNumber) {
+      throw new Error('กรุณาเลือกหมายเลขเครื่องที่ต้องการจอง');
+    }
+
+    const path = `bookings/${safeId}`;
+    try {
+      const ref = doc(db, 'bookings', safeId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        throw new Error('ไม่พบรายการจองที่ต้องการแก้ไข');
+      }
+      const existingBooking = mapBooking(snap.id, snap.data() as Record<string, unknown>);
+
+      if (existingBooking.status === 'approved') {
+        const allSnap = await getDocs(
+          query(collection(db, 'bookings'), where('visibility', '==', 'school'))
+        );
+        const allBookings = allSnap.docs.map((d) =>
+          mapBooking(d.id, d.data() as Record<string, unknown>)
+        );
+        const conflict = findApprovedBookingConflict(
+          {
+            id: safeId,
+            bookingMode,
+            date,
+            startTime,
+            endTime,
+            computerRoom,
+            computerNumber,
+          },
+          allBookings
+        );
+        if (conflict) {
+          const conflictTarget =
+            conflict.bookingMode === 'full_room'
+              ? 'จองเครื่องทั้งห้อง'
+              : `เครื่องที่ ${conflict.computerNumber || '-'}`;
+          throw new Error(
+            `ไม่สามารถแก้ไขทับช่วงเวลาได้: ห้อง ${conflict.computerRoom} (${conflictTarget}) เวลา ${conflict.startTime}–${conflict.endTime} น. อนุญาตให้ "${conflict.requesterName}" ไปแล้ว`
+          );
+        }
+      }
+
+      await updateDoc(ref, {
+        bookingMode,
+        date,
+        startTime,
+        endTime,
+        computerRoom,
+        computerNumber,
+        requesterName,
+        className,
+        subjectName,
+        seatCount,
+        note,
+        updatedAt: serverTimestamp(),
+      });
+
+      return {
+        ...existingBooking,
+        bookingMode,
+        date,
+        startTime,
+        endTime,
+        computerRoom,
+        computerNumber,
+        requesterName,
+        className,
+        subjectName,
+        seatCount,
+        note,
+        updatedAt: new Date().toISOString(),
+      };
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        (err.message.includes('ไม่สามารถแก้ไขทับช่วงเวลาได้') || err.message.includes('ไม่พบรายการจอง'))
+      ) {
+        throw err;
+      }
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  },
+
   deleteBooking: async (id: string, role: UserRole): Promise<{ ok: boolean }> => {
     getActorUid();
     if (role !== 'admin') {

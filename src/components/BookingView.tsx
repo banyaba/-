@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   FileBarChart2,
   CalendarDays,
+  Pencil,
 } from 'lucide-react';
 import {
   COMPUTER_STATIONS,
@@ -197,6 +198,21 @@ export function BookingView({
   const [decisionNote, setDecisionNote] = useState('');
   const [decidedBy, setDecidedBy] = useState(defaultManager || 'ผู้ดูแลระบบ');
   const [deciding, setDeciding] = useState(false);
+
+  // Admin Edit Modal State
+  const [editTarget, setEditTarget] = useState<RoomBooking | null>(null);
+  const [editMode, setEditMode] = useState<BookingMode>('full_room');
+  const [editDate, setEditDate] = useState('');
+  const [editStartTime, setEditStartTime] = useState('08:30');
+  const [editEndTime, setEditEndTime] = useState('09:30');
+  const [editRoom, setEditRoom] = useState('');
+  const [editStation, setEditStation] = useState('1');
+  const [editRequesterName, setEditRequesterName] = useState('');
+  const [editClassName, setEditClassName] = useState('');
+  const [editSubjectName, setEditSubjectName] = useState('');
+  const [editSeatCount, setEditSeatCount] = useState(30);
+  const [editNote, setEditNote] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Admin Delete Modal State
   const [deleteTarget, setDeleteTarget] = useState<RoomBooking | null>(null);
@@ -425,6 +441,88 @@ export function BookingView({
       onNotify('error', err instanceof Error ? err.message : 'ไม่สามารถอัปเดตผลการพิจารณาได้');
     } finally {
       setDeciding(false);
+    }
+  };
+
+  const openEditModal = (booking: RoomBooking) => {
+    if (role !== 'admin') {
+      onNotify('error', 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่มีสิทธิ์แก้ไขรายการจอง');
+      return;
+    }
+    setEditTarget(booking);
+    setEditMode(booking.bookingMode);
+    setEditDate(booking.date);
+    setEditStartTime(booking.startTime);
+    setEditEndTime(booking.endTime);
+    setEditRoom(booking.computerRoom || activeRooms[0] || '');
+    setEditStation(booking.computerNumber || '1');
+    setEditRequesterName(booking.requesterName);
+    setEditClassName(booking.className);
+    setEditSubjectName(booking.subjectName);
+    setEditSeatCount(booking.bookingMode === 'individual' ? 1 : booking.seatCount || 30);
+    setEditNote(booking.note || '');
+  };
+
+  const editApprovedConflict = useMemo(() => {
+    if (!editTarget || !editDate || !editStartTime || !editEndTime || editEndTime <= editStartTime) {
+      return undefined;
+    }
+    return bookings.find((b) => {
+      if (b.id === editTarget.id) return false;
+      if (b.status !== 'approved') return false;
+      if (b.date !== editDate || b.computerRoom !== editRoom) return false;
+      const overlaps = editStartTime < b.endTime && editEndTime > b.startTime;
+      if (!overlaps) return false;
+      if (editMode === 'full_room' || b.bookingMode === 'full_room') {
+        return true;
+      }
+      return (b.computerNumber || '') === editStation;
+    });
+  }, [editTarget, bookings, editDate, editRoom, editStartTime, editEndTime, editMode, editStation]);
+
+  const handleConfirmEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget || role !== 'admin') return;
+    if (!editDate || !editStartTime || !editEndTime || !editRoom || !editRequesterName.trim() || !editClassName.trim() || !editSubjectName.trim()) {
+      onNotify('error', 'กรุณากรอกข้อมูลการจองให้ครบถ้วน');
+      return;
+    }
+    if (editEndTime <= editStartTime) {
+      onNotify('error', 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่ม');
+      return;
+    }
+    if (editMode === 'individual' && !editStation.trim()) {
+      onNotify('error', 'กรุณาเลือกหมายเลขเครื่องที่ต้องการจอง');
+      return;
+    }
+    if (editTarget.status === 'approved' && editApprovedConflict) {
+      onNotify('error', 'ช่วงเวลาหรือเครื่องที่แก้ไขทับซ้อนกับรายการที่อนุญาตแล้ว กรุณาเปลี่ยนเวลา ห้อง หรือหมายเลขเครื่อง');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const updated = await api.updateBooking(editTarget.id, {
+        bookingMode: editMode,
+        date: editDate,
+        startTime: editStartTime,
+        endTime: editEndTime,
+        computerRoom: editRoom,
+        computerNumber: editMode === 'individual' ? editStation.trim() : '',
+        requesterName: editRequesterName.trim(),
+        className: editClassName.trim(),
+        subjectName: editSubjectName.trim(),
+        seatCount: editMode === 'individual' ? 1 : editSeatCount,
+        note: editNote.trim(),
+        role,
+      });
+      onBookingUpdated(updated);
+      onNotify('success', `แก้ไขรายการจองของ ${updated.requesterName} เรียบร้อยแล้ว`);
+      setEditTarget(null);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'ไม่สามารถแก้ไขรายการจองได้');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -1486,6 +1584,16 @@ export function BookingView({
                           )}
                           <button
                             type="button"
+                            onClick={() => openEditModal(booking)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors"
+                            title="แก้ไขรายการจอง"
+                            aria-label={`แก้ไขรายการจองของ ${booking.requesterName}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>แก้ไข</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setDeleteTarget(booking)}
                             className="inline-flex items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 transition-colors"
                             title="ลบรายการจอง"
@@ -1658,6 +1766,290 @@ export function BookingView({
                       ? 'ยืนยันอนุญาต'
                       : 'ยืนยันไม่อนุญาต'}
                   </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Edit Booking Modal */}
+      {editTarget && role === 'admin' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-booking-modal-title"
+        >
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-sky-50/90 to-blue-50/50 dark:from-sky-950/40 dark:to-blue-950/20">
+              <div className="flex items-center gap-2.5">
+                <Pencil className="h-4.5 w-4.5 text-sky-600 dark:text-sky-400" />
+                <h3 id="edit-booking-modal-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  แก้ไขรายการจองห้องคอมพิวเตอร์
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                disabled={savingEdit}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="ปิดหน้าต่าง"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmEdit} className="p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-3.5 py-2 text-xs">
+                <span className="text-slate-600 dark:text-slate-300">สถานะปัจจุบัน:</span>
+                {renderStatusLabel(editTarget.status)}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditMode('individual');
+                    setEditSeatCount(1);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    editMode === 'individual'
+                      ? 'border-sky-500 bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <User className="h-3.5 w-3.5" />
+                  <span>จองรายคน</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditMode('full_room');
+                    if (editSeatCount <= 1) setEditSeatCount(30);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                    editMode === 'full_room'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>จองเครื่องทั้งห้อง</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="edit-book-date" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    วันที่จอง <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="edit-book-date"
+                    type="date"
+                    required
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="font-mono-num w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-book-room" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    ห้องคอม <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    id="edit-book-room"
+                    value={editRoom}
+                    onChange={(e) => setEditRoom(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  >
+                    {Array.from(new Set([...activeRooms, editRoom].filter(Boolean))).map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label htmlFor="edit-book-start" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    เวลาเริ่ม <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="edit-book-start"
+                    type="time"
+                    required
+                    value={editStartTime}
+                    onChange={(e) => setEditStartTime(e.target.value)}
+                    className="font-mono-num w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-book-end" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    เวลาสิ้นสุด <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="edit-book-end"
+                    type="time"
+                    required
+                    value={editEndTime}
+                    onChange={(e) => setEditEndTime(e.target.value)}
+                    className="font-mono-num w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+                {editMode === 'individual' ? (
+                  <div>
+                    <label htmlFor="edit-book-station" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      หมายเลขเครื่อง <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      id="edit-book-station"
+                      value={editStation}
+                      onChange={(e) => setEditStation(e.target.value)}
+                      className="font-mono-num w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    >
+                      {Array.from(new Set([...COMPUTER_STATIONS, editStation].filter(Boolean))).map((num) => (
+                        <option key={num} value={num}>
+                          เครื่องที่ {num}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label htmlFor="edit-book-seats" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      จำนวนเครื่อง
+                    </label>
+                    <input
+                      id="edit-book-seats"
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={editSeatCount}
+                      onChange={(e) => setEditSeatCount(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
+                      className="font-mono-num w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="edit-book-requester" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    ผู้ขอจอง <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="edit-book-requester"
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={editRequesterName}
+                    onChange={(e) => setEditRequesterName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-book-class" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    ชั้นเรียน / กลุ่มผู้จอง <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    id="edit-book-class"
+                    value={editClassName}
+                    onChange={(e) => setEditClassName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  >
+                    {Array.from(
+                      new Set([
+                        ...(editMode === 'individual' ? individualGroupOptions : fullRoomGroupOptions),
+                        editClassName,
+                      ].filter(Boolean))
+                    ).map((grp) => (
+                      <option key={grp} value={grp}>
+                        {grp}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="edit-book-subject" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {editMode === 'individual' ? 'วัตถุประสงค์ / รายวิชา' : 'รายวิชา / กิจกรรม'} <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  id="edit-book-subject"
+                  type="text"
+                  list="edit-booking-subjects"
+                  required
+                  maxLength={120}
+                  value={editSubjectName}
+                  onChange={(e) => setEditSubjectName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+                <datalist id="edit-booking-subjects">
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.name} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label htmlFor="edit-book-note" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  หมายเหตุ (ไม่บังคับ)
+                </label>
+                <input
+                  id="edit-book-note"
+                  type="text"
+                  maxLength={300}
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+              </div>
+
+              {editEndTime <= editStartTime ? (
+                <div className="flex items-start gap-2 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50/80 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>เวลาสิ้นสุดต้องมากกว่าเวลาเริ่ม</span>
+                </div>
+              ) : editApprovedConflict ? (
+                <div
+                  className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs ${
+                    editTarget.status === 'approved'
+                      ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/80 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
+                      : 'border-amber-200 dark:border-amber-900/70 bg-amber-50/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
+                  }`}
+                >
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    ช่วงเวลานี้ทับซ้อนกับรายการที่อนุญาตแล้วของ <strong>{editApprovedConflict.requesterName}</strong> (
+                    {editApprovedConflict.startTime}–{editApprovedConflict.endTime} น.
+                    {editApprovedConflict.bookingMode === 'individual'
+                      ? ` · เครื่องที่ ${editApprovedConflict.computerNumber}`
+                      : ' · ทั้งห้อง'}
+                    )
+                  </span>
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  disabled={savingEdit}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit || editEndTime <= editStartTime || (editTarget.status === 'approved' && Boolean(editApprovedConflict))}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition-colors disabled:opacity-60"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>{savingEdit ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}</span>
                 </button>
               </div>
             </form>

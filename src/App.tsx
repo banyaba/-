@@ -381,6 +381,22 @@ export default function App() {
   }, [authReady]);
 
   const isPrimaryAdmin = role === 'admin' && !activeAdminId;
+  const activeExtraAdminName = useMemo(() => {
+    if (!activeAdminId) return '';
+    return pinHashes?.extraAdmins?.find((a) => a.id === activeAdminId)?.name || activeAdminName;
+  }, [activeAdminId, pinHashes, activeAdminName]);
+  const activeModeLabel =
+    role === 'admin'
+      ? activeAdminId
+        ? activeExtraAdminName || 'ผู้ดูแลระบบเพิ่มเติม'
+        : firebaseUser?.displayName || firebaseUser?.email || 'ผู้ดูแลระบบหลัก'
+      : firebaseUser?.displayName || firebaseUser?.email || 'ผู้ใช้งานทั่วไป';
+  const activeModeSubLabel =
+    role === 'admin'
+      ? activeAdminId
+        ? 'โหมดผู้ดูแลระบบเพิ่มเติม'
+        : 'โหมดผู้ดูแลระบบหลัก (Admin)'
+      : 'โหมดผู้ใช้งานทั่วไป (User)';
 
   const visibleNavItems = useMemo(() => {
     if (role !== 'admin') return NAV_ITEMS.filter((item) => !item.adminOnly);
@@ -574,11 +590,7 @@ export default function App() {
         <div className="p-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5 bg-slate-50/60 dark:bg-slate-900/50">
           <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
             <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-              {firebaseUser?.displayName ||
-                firebaseUser?.email ||
-                (role === 'admin'
-                  ? activeAdminName || 'ผู้ดูแลระบบห้องคอมพิวเตอร์'
-                  : 'ผู้ใช้งานทั่วไป (User)')}
+              {activeModeLabel}
             </div>
             <div className="text-[11px] flex items-center gap-1.5">
               <span>สิทธิ์:</span>
@@ -589,7 +601,7 @@ export default function App() {
                     : 'font-semibold text-emerald-600 dark:text-emerald-400'
                 }
               >
-                {role === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : 'ผู้ใช้งานทั่วไป (User)'}
+                {activeModeSubLabel}
               </span>
             </div>
             <div>ปีการศึกษา {settings.academicYear}</div>
@@ -666,6 +678,46 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            {/* Active Mode Indicator (Right Side) */}
+            <div
+              className={`hidden md:flex items-center gap-2 rounded-lg border px-2.5 py-1.5 max-w-[240px] ${
+                role === 'admin'
+                  ? activeAdminId
+                    ? 'border-violet-200/90 bg-gradient-to-r from-violet-50 to-indigo-50/70 dark:border-violet-800/70 dark:from-violet-950/50 dark:to-indigo-950/40'
+                    : 'border-indigo-200/90 bg-gradient-to-r from-indigo-50 to-blue-50/70 dark:border-indigo-800/70 dark:from-indigo-950/50 dark:to-blue-950/40'
+                  : 'border-emerald-200/90 bg-gradient-to-r from-emerald-50 to-teal-50/70 dark:border-emerald-800/70 dark:from-emerald-950/50 dark:to-teal-950/40'
+              }`}
+              title={`${activeModeLabel} · ${activeModeSubLabel}`}
+            >
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white shadow-2xs ${
+                  role === 'admin'
+                    ? activeAdminId
+                      ? 'bg-gradient-to-br from-violet-600 to-indigo-600'
+                      : 'bg-gradient-to-br from-indigo-600 to-blue-600'
+                    : 'bg-gradient-to-br from-emerald-600 to-teal-600'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <div
+                  className={`text-xs font-bold truncate ${
+                    role === 'admin'
+                      ? activeAdminId
+                        ? 'text-violet-900 dark:text-violet-200'
+                        : 'text-indigo-900 dark:text-indigo-200'
+                      : 'text-emerald-900 dark:text-emerald-200'
+                  }`}
+                >
+                  {activeModeLabel}
+                </div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
+                  {activeModeSubLabel}
+                </div>
+              </div>
+            </div>
+
             {role === 'user' && (
               <button
                 type="button"

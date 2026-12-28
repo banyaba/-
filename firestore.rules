@@ -436,10 +436,14 @@ service cloud.firestore {
       allow update: if isValidId(bookingId)
         && isValidRoomBooking(incoming())
         && (isAdmin() || isVerifiedUser() || !isSignedIn())
+        && (!('bookingMode' in incoming()) || incoming().bookingMode != 'individual' || (('computerNumber' in incoming()) && incoming().computerNumber.size() >= 1))
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookingMode', 'computerNumber',
+          'date', 'startTime', 'endTime', 'computerRoom',
+          'requesterName', 'className', 'subjectName', 'seatCount', 'note',
           'status', 'decisionNote', 'decidedBy', 'updatedAt'
         ]);
       allow delete: if isValidId(bookingId) && (isAdmin() || ((isVerifiedUser() || !isSignedIn()) && existing().visibility == 'school'));
