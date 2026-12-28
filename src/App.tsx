@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
   LayoutDashboard,
   PlusCircle,
@@ -15,11 +15,6 @@ import {
   Menu,
   X,
   ShieldCheck,
-  Database,
-  LogIn,
-  KeyRound,
-  Lock,
-  UserCheck,
   PieChart,
   CalendarClock,
 } from 'lucide-react';
@@ -38,7 +33,7 @@ import {
   type UsageLog,
   type UserRole,
 } from './types';
-import { auth, googleProvider } from './firebase/config';
+import { auth } from './firebase/config';
 import {
   checkIsAdminUser,
   seedInitialFirestoreIfEmpty,
@@ -48,11 +43,9 @@ import {
 import {
   getCachedPinHashes,
   getDefaultPinHashes,
-  verifyPin6Detailed,
   type PinHashes,
 } from './firebase/pinAuth';
 import { AdminLoginModal } from './components/AdminLoginModal';
-import { PinCodeInput } from './components/PinCodeInput';
 import { DashboardView } from './components/DashboardView';
 import { AddDataView } from './components/AddDataView';
 import { BookingView } from './components/BookingView';
@@ -185,12 +178,7 @@ function formatErrorForDisplay(raw: string): string {
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
 
-  const [sessionUnlocked, setSessionUnlocked] = useState<boolean>(() => {
-    return sessionStorage.getItem('lab_session_unlocked') === 'true';
-  });
   const [role, setRole] = useState<UserRole>(() => {
     return sessionStorage.getItem('lab_role') === 'admin' ? 'admin' : 'user';
   });
@@ -203,16 +191,12 @@ export default function App() {
   const [adminModalOpen, setAdminModalOpen] = useState(false);
 
   const [pinHashes, setPinHashes] = useState<PinHashes | null>(() => getCachedPinHashes());
-  const [loginMethod, setLoginMethod] = useState<'pin6' | 'google'>('pin6');
-  const [pinInput, setPinInput] = useState('');
-  const [pinVerifying, setPinVerifying] = useState(false);
-  const [pinError, setPinError] = useState<string | null>(null);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem('lab_dark_mode') === 'true';
   });
 
-  const [activePage, setActivePage] = useState<PageId>('add-data');
+  const [activePage, setActivePage] = useState<PageId>('statistics');
   const [bookingMode, setBookingMode] = useState<BookingMode>('individual');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -286,23 +270,19 @@ export default function App() {
           if (adminFlag && sessionStorage.getItem('lab_google_login') === '1') {
             sessionStorage.removeItem('lab_google_login');
             sessionStorage.setItem('lab_role', 'admin');
-            sessionStorage.setItem('lab_session_unlocked', 'true');
             sessionStorage.removeItem('lab_admin_id');
             sessionStorage.removeItem('lab_admin_name');
             setActiveAdminId('');
             setActiveAdminName('');
             setRole('admin');
-            setSessionUnlocked(true);
           } else if (sessionStorage.getItem('lab_google_login') === '1') {
             sessionStorage.removeItem('lab_google_login');
             sessionStorage.setItem('lab_role', 'user');
-            sessionStorage.setItem('lab_session_unlocked', 'true');
             sessionStorage.removeItem('lab_admin_id');
             sessionStorage.removeItem('lab_admin_name');
             setActiveAdminId('');
             setActiveAdminName('');
             setRole('user');
-            setSessionUnlocked(true);
           }
         } catch {
           // Ignore optional Google admin lookup errors
@@ -428,119 +408,20 @@ export default function App() {
     if (role === 'user') {
       const current = NAV_ITEMS.find((i) => i.id === activePage);
       if (current?.adminOnly) {
-        setActivePage('add-data');
+        setActivePage('statistics');
       }
     }
   }, [role, activePage]);
 
-  const handleGoogleSignIn = async () => {
-    setSigningIn(true);
-    setAuthError(null);
-    try {
-      sessionStorage.setItem('lab_google_login', '1');
-      await signInWithPopup(auth, googleProvider);
-      notify('success', 'เข้าสู่ระบบด้วยบัญชี Google สำเร็จ');
-    } catch (err) {
-      sessionStorage.removeItem('lab_google_login');
-      const msg = err instanceof Error ? err.message : 'ไม่สามารถเข้าสู่ระบบ Google ได้';
-      if (msg.includes('popup-closed-by-user')) {
-        setAuthError('ยกเลิกการเข้าสู่ระบบ กรุณากดเข้าสู่ระบบด้วย Google อีกครั้ง');
-      } else {
-        setAuthError(msg);
-      }
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
-  const handlePin6Login = async (candidatePin: string) => {
-    if (pinVerifying) return;
-    if (candidatePin.length !== 6) {
-      setPinError('กรุณากรอกตัวเลขให้ครบ 6 หลัก');
-      return;
-    }
-
-    setPinVerifying(true);
-    setPinError(null);
-    setAuthError(null);
-
-    try {
-      const matched = await verifyPin6Detailed(candidatePin, pinHashes);
-      if (!matched) {
-        setPinError('รหัสตัวเลข 6 หลักไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
-        setPinInput('');
-        return;
-      }
-
-      sessionStorage.setItem('lab_role', matched.role);
-      sessionStorage.setItem('lab_session_unlocked', 'true');
-      if (matched.role === 'admin' && matched.adminId && matched.adminName) {
-        sessionStorage.setItem('lab_admin_id', matched.adminId);
-        sessionStorage.setItem('lab_admin_name', matched.adminName);
-        setActiveAdminId(matched.adminId);
-        setActiveAdminName(matched.adminName);
-      } else {
-        sessionStorage.removeItem('lab_admin_id');
-        sessionStorage.removeItem('lab_admin_name');
-        setActiveAdminId('');
-        setActiveAdminName('');
-      }
-      setRole(matched.role);
-      setSessionUnlocked(true);
-      setPinInput('');
-      setPinError(null);
-      notify(
-        'success',
-        matched.role === 'admin'
-          ? matched.adminName
-            ? `เข้าสู่ระบบ Admin (${matched.adminName}) สำเร็จ`
-            : 'เข้าสู่ระบบด้วยเลข 6 หลัก (Admin) สำเร็จ'
-          : 'เข้าสู่ระบบด้วยเลข 6 หลัก (User) สำเร็จ'
-      );
-    } catch (err) {
-      setPinError(err instanceof Error ? err.message : 'ไม่สามารถตรวจสอบรหัสได้');
-    } finally {
-      setPinVerifying(false);
-    }
-  };
-
-  const handlePasswordlessUserEnter = () => {
-    setPinError(null);
-    setAuthError(null);
-    sessionStorage.setItem('lab_role', 'user');
-    sessionStorage.setItem('lab_session_unlocked', 'true');
-    sessionStorage.removeItem('lab_admin_id');
-    sessionStorage.removeItem('lab_admin_name');
-    setActiveAdminId('');
-    setActiveAdminName('');
-    setRole('user');
-    setSessionUnlocked(true);
-    setPinInput('');
-    notify('success', 'เข้าใช้งานในสิทธิ์ผู้ใช้งานทั่วไป (User) สำเร็จ');
-  };
-
-  const handleLockScreen = () => {
-    sessionStorage.removeItem('lab_session_unlocked');
-    setPinInput('');
-    setPinError(null);
-    setAuthError(null);
-    setLoginMethod('pin6');
-    setMobileMenuOpen(false);
-    setSessionUnlocked(false);
-  };
-
   const handleGoogleSignOut = async () => {
     try {
       sessionStorage.removeItem('lab_role');
-      sessionStorage.removeItem('lab_session_unlocked');
       sessionStorage.removeItem('lab_google_login');
       sessionStorage.removeItem('lab_admin_id');
       sessionStorage.removeItem('lab_admin_name');
       setActiveAdminId('');
       setActiveAdminName('');
-      setSessionUnlocked(false);
-      setPinInput('');
-      setPinError(null);
+      setRole('user');
       await signOut(auth);
       setEditingLog(null);
       setMobileMenuOpen(false);
@@ -552,7 +433,6 @@ export default function App() {
 
   const handleSwitchToAdmin = (adminInfo?: { adminId?: string; adminName?: string }) => {
     sessionStorage.setItem('lab_role', 'admin');
-    sessionStorage.setItem('lab_session_unlocked', 'true');
     if (adminInfo?.adminId && adminInfo?.adminName) {
       sessionStorage.setItem('lab_admin_id', adminInfo.adminId);
       sessionStorage.setItem('lab_admin_name', adminInfo.adminName);
@@ -565,7 +445,6 @@ export default function App() {
       setActiveAdminName('');
     }
     setRole('admin');
-    setSessionUnlocked(true);
     setAdminModalOpen(false);
     notify(
       'success',
@@ -605,154 +484,6 @@ export default function App() {
           <div className="h-9 w-9 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
           <span className="text-sm font-medium">กำลังเชื่อมต่อฐานข้อมูล Firebase...</span>
         </div>
-      </div>
-    );
-  }
-
-  // Login / Lock Screen (6-digit PIN + Passwordless User entry + Optional Google Sign-In)
-  if (!sessionUnlocked) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50/70 to-emerald-50/60 dark:from-slate-950 dark:via-indigo-950/30 dark:to-slate-950 p-4">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-xl shadow-blue-900/5 dark:shadow-none space-y-5">
-          <div className="flex items-center gap-3.5">
-            <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-              style={{ background: 'linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))' }}
-            >
-              <Monitor className="h-6 w-6" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-                ระบบบันทึกการใช้ห้องคอมพิวเตอร์
-              </h1>
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
-                โรงเรียนบ้านยะบะ (อุปการวิทยา)
-              </p>
-            </div>
-          </div>
-
-          <div className="pb-1">
-            <button
-              type="button"
-              disabled={pinVerifying}
-              onClick={handlePasswordlessUserEnter}
-              className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:from-emerald-700 hover:to-green-700 disabled:opacity-55 transition-all"
-            >
-              <UserCheck className="h-5 w-5 text-white shrink-0" strokeWidth={2.2} />
-              <span>ผู้ใช้ทั่วไป</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMethod('pin6');
-                setAuthError(null);
-              }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
-                loginMethod === 'pin6'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              <span>เลข 6 หลัก (PIN)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMethod('google');
-                setPinError(null);
-              }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
-                loginMethod === 'google'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              <span>Google (ไม่บังคับ)</span>
-            </button>
-          </div>
-
-          {loginMethod === 'pin6' ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handlePin6Login(pinInput);
-              }}
-              className="space-y-4"
-            >
-              <PinCodeInput
-                value={pinInput}
-                onChange={(next) => {
-                  setPinInput(next);
-                  setPinError(null);
-                }}
-                onComplete={(completed) => {
-                  void handlePin6Login(completed);
-                }}
-                disabled={pinVerifying}
-                autoFocus
-                label="กรอกรหัสเข้าสู่ระบบ 6 หลัก"
-              />
-
-              {pinError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 text-center"
-                >
-                  {pinError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={pinVerifying || pinInput.length !== 6}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-55"
-                style={{ backgroundColor: 'var(--theme-primary)' }}
-              >
-                <KeyRound className="h-4 w-4" />
-                <span>{pinVerifying ? 'กำลังตรวจสอบ...' : 'สำหรับ Admin'}</span>
-              </button>
-            </form>
-          ) : (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300">
-                <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
-                  <Database className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span>เชื่อมต่อบัญชี Google (ตัวเลือกเสริม)</span>
-                </div>
-                <p className="leading-relaxed">
-                  ระบบสามารถเชื่อมต่อ Cloud Firestore ได้ทันทีด้วยรหัส 6 หลักหรือสิทธิ์ User โดยไม่ต้องยืนยันบัญชี Google หรือเลือกเข้าสู่ระบบด้วย Google เพิ่มเติมได้ที่นี่
-                </p>
-              </div>
-
-              {authError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-xs font-medium text-rose-700 dark:text-rose-300"
-                >
-                  {authError}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => void handleGoogleSignIn()}
-                disabled={signingIn}
-                className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
-                style={{ backgroundColor: 'var(--theme-primary)' }}
-              >
-                <LogIn className="h-4 w-4" />
-                <span>{signingIn ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบด้วย Google'}</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </div>
     );
   }
@@ -893,15 +624,6 @@ export default function App() {
               <span>เข้าสู่ระบบ Admin</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleLockScreen}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-          >
-            <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-            <span>ล็อกหน้าจอ (รหัส 6 หลัก)</span>
-          </button>
 
           {firebaseUser && (
             <button
