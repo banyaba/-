@@ -556,21 +556,6 @@ export function AddDataView({
           <button
             type="button"
             onClick={() => {
-              if (editingLog) onCancelEdit();
-              setActiveTab('batch');
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'batch'
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70 hover:text-blue-700 dark:hover:text-blue-300'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            <span>รายชั้น</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
               if (editingLog && editingLog.className !== EXTERNAL_VISITOR_CLASS) {
                 onCancelEdit();
                 resetIndividualForm();
@@ -585,6 +570,21 @@ export function AddDataView({
           >
             <UserCheck className="h-4 w-4" />
             <span>บุคคลภายนอก</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (editingLog) onCancelEdit();
+              setActiveTab('batch');
+            }}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
+              activeTab === 'batch'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70 hover:text-blue-700 dark:hover:text-blue-300'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>รายชั้น</span>
           </button>
         </div>
 
