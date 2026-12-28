@@ -49,7 +49,7 @@ interface PermissionRow {
 
 const PERMISSION_ROWS: PermissionRow[] = [
   {
-    feature: 'บันทึกการใช้งาน / ดูประวัติ / หน้าหลัก / สถิติ',
+    feature: 'บันทึกใช้งาน / สถิติ (รายวัน)',
     primaryAdmin: true,
     extraAdmin: true,
     generalUser: true,
@@ -59,6 +59,12 @@ const PERMISSION_ROWS: PermissionRow[] = [
     primaryAdmin: true,
     extraAdmin: true,
     generalUser: true,
+  },
+  {
+    feature: 'ดูหน้าหลัก / ประวัติการใช้ทั้งหมด',
+    primaryAdmin: true,
+    extraAdmin: true,
+    generalUser: false,
   },
   {
     feature: 'อนุมัติ / ปฏิเสธการจอง และจัดการตารางสอน',
